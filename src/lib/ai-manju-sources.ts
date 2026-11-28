@@ -1534,6 +1534,77 @@ export const AI_MANJU_SOURCES: AiManjuSource[] = [
     group: 'mine',
     id: 'UCYz8ms3GNw4lzFytkxV331A',
   },
+  // 2026-11-29 每週自動收進：使用者在網頁「管理追蹤」加的頻道（promote_ai.py）
+  {
+    key: 'UCRb8DfT8eh8znuOnrQ0Gn4A',
+    name: 'Marcel Cisneros',
+    type: 'channel',
+    group: 'mine',
+    id: 'UCRb8DfT8eh8znuOnrQ0Gn4A',
+  },
+  {
+    key: 'UC5aNTDBXvtth_lTrd7lGcYw',
+    name: '行星劇院—Planet Drama',
+    type: 'channel',
+    group: 'mine',
+    id: 'UC5aNTDBXvtth_lTrd7lGcYw',
+  },
+  {
+    key: 'UC1wpEtYWU9628yoSbNU5HGw',
+    name: '万象剧场',
+    type: 'channel',
+    group: 'mine',
+    id: 'UC1wpEtYWU9628yoSbNU5HGw',
+  },
+  {
+    key: 'UCgVWtTQzdGE7pccpu5tqe_g',
+    name: '蒼穹短劇社',
+    type: 'channel',
+    group: 'mine',
+    id: 'UCgVWtTQzdGE7pccpu5tqe_g',
+  },
+  {
+    key: 'UC69N6lTMDy5Y9JcEjQ5SbZQ',
+    name: '七七AI看劇',
+    type: 'channel',
+    group: 'mine',
+    id: 'UC69N6lTMDy5Y9JcEjQ5SbZQ',
+  },
+  {
+    key: 'UCSLGZMazWMvVVZAB2uDs7dg',
+    name: 'Binge Girls 追劇社',
+    type: 'channel',
+    group: 'mine',
+    id: 'UCSLGZMazWMvVVZAB2uDs7dg',
+  },
+  {
+    key: 'UCb0KikrH42KsiVwn11KVQvw',
+    name: '林晞 LIN XI',
+    type: 'channel',
+    group: 'mine',
+    id: 'UCb0KikrH42KsiVwn11KVQvw',
+  },
+  {
+    key: 'UCPMJdrKoopRPpqyzQsJYoCw',
+    name: '玉全短剧',
+    type: 'channel',
+    group: 'mine',
+    id: 'UCPMJdrKoopRPpqyzQsJYoCw',
+  },
+  {
+    key: 'UC1fOjitNEpNBBApzAtmzhwQ',
+    name: 'Hot Short Drama Station',
+    type: 'channel',
+    group: 'mine',
+    id: 'UC1fOjitNEpNBBApzAtmzhwQ',
+  },
+  {
+    key: 'UCLMr_x0k9oi4bmKy0-7qOhQ',
+    name: '龍焰劇場',
+    type: 'channel',
+    group: 'mine',
+    id: 'UCLMr_x0k9oi4bmKy0-7qOhQ',
+  },
 ];
 
 export function feedUrl(source: AiManjuSource): string {
