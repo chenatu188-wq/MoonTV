@@ -568,6 +568,10 @@ function PlayPageClient() {
   // 同時去掉「#EXT-X-KEY:METHOD=NONE 緊接 AES-128 key」這種冗餘 KEY，避免 hls.js 偶發解析錯亂。
   function filterAdsFromM3U8(m3u8Content: string): string {
     if (!m3u8Content) return '';
+    // 加密分段可能依賴原本的序號、金鑰與切換點，不能套用廣告剪輯規則。
+    if (/^#EXT-X-KEY:.*\bMETHOD=(?!NONE(?:,|\s|$))[^,\s]+/m.test(m3u8Content)) {
+      return m3u8Content;
+    }
     const lines = m3u8Content.split('\n');
 
     const discIdx = lines.findIndex((l) =>
