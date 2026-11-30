@@ -166,18 +166,6 @@ export const AI_MANJU_SOURCES: AiManjuSource[] = [
     id: 'UCEs_tHO5w9MiXOXdvOFWUlg',
   },
   {
-    key: 'UCXF84j3cGh2ASWG8yosKXTw',
-    name: '动漫剧社—Anime Drama Club',
-    type: 'channel',
-    id: 'UCXF84j3cGh2ASWG8yosKXTw',
-  },
-  {
-    key: 'UCdUQKJevMxUPJSpEXKPtj0g',
-    name: '雾漫放映厅',
-    type: 'channel',
-    id: 'UCdUQKJevMxUPJSpEXKPtj0g',
-  },
-  {
     key: 'UCW3mgYRnDsMobvTOH3bHP3A',
     name: '红发漫剧',
     type: 'channel',
@@ -200,12 +188,6 @@ export const AI_MANJU_SOURCES: AiManjuSource[] = [
     name: '霓裳智造',
     type: 'channel',
     id: 'UCEe4F35j1Ovc9w3S6lufYbA',
-  },
-  {
-    key: 'UCR7McjI1lbdvFzkew4qyqKw',
-    name: '观漫小筑',
-    type: 'channel',
-    id: 'UCR7McjI1lbdvFzkew4qyqKw',
   },
   {
     key: 'UC465Gxs13TbSFpdfcDCcwGw',
@@ -280,22 +262,10 @@ export const AI_MANJU_SOURCES: AiManjuSource[] = [
     id: 'UCZkAakWcDk8B-ZYGgdn8kkA',
   },
   {
-    key: 'UCxy1MVIEZE1Io4BKnSa91IA',
-    name: '漫阅万事屋',
-    type: 'channel',
-    id: 'UCxy1MVIEZE1Io4BKnSa91IA',
-  },
-  {
     key: 'UC5FQ3sxZsjxD9Bej9PsPt9Q',
     name: '爱看动漫Animation',
     type: 'channel',
     id: 'UC5FQ3sxZsjxD9Bej9PsPt9Q',
-  },
-  {
-    key: 'UCIYGYkbgYMOU6n5pd6aQVNA',
-    name: '每天新漫劇(AI橫屏)',
-    type: 'channel',
-    id: 'UCIYGYkbgYMOU6n5pd6aQVNA',
   },
   {
     key: 'UCeudxIz9DgQ5vhoxQ4OSmSg',
@@ -320,12 +290,6 @@ export const AI_MANJU_SOURCES: AiManjuSource[] = [
     name: 'AI 劇迷 Pro',
     type: 'channel',
     id: 'UCctjgGDG4CTUz-x3RRMRvzA',
-  },
-  {
-    key: 'UC6mpCil92txdqq7iAoZlqXw',
-    name: '青遥动漫',
-    type: 'channel',
-    id: 'UC6mpCil92txdqq7iAoZlqXw',
   },
   {
     key: 'UC9XWDhiyyUDaP2xW96YJMZQ',
@@ -421,13 +385,6 @@ export const AI_MANJU_SOURCES: AiManjuSource[] = [
     type: 'channel',
     group: 'mine',
     id: 'UCNIKva6iDURgVxf44pMZlKA',
-  },
-  {
-    key: 'UCEB4wtsZYmScjDlMPU5rK7Q',
-    name: '零号玩家',
-    type: 'channel',
-    group: 'mine',
-    id: 'UCEB4wtsZYmScjDlMPU5rK7Q',
   },
   {
     key: 'UC6z8_JzVkOxaHvHTpEKqhWA',
@@ -696,13 +653,6 @@ export const AI_MANJU_SOURCES: AiManjuSource[] = [
     id: 'UCJMfjoI8sohMbI-kn9oXNxA',
   },
   {
-    key: 'UCbLEN8F4S-Di3jO0Hs3ti2A',
-    name: 'AI漫劇社',
-    type: 'channel',
-    group: 'hongguo',
-    id: 'UCbLEN8F4S-Di3jO0Hs3ti2A',
-  },
-  {
     key: 'UCqfz8iwtLJlPfEFy3TQn83g',
     name: 'パラレルワールド',
     type: 'channel',
@@ -878,13 +828,6 @@ export const AI_MANJU_SOURCES: AiManjuSource[] = [
     id: 'UCuuAI1xXy3ncx-s23Zs3Jig',
   },
   {
-    key: 'UCoQbbWu6qnDEs_Z_XgWwu6Q',
-    name: '动画电影日记',
-    type: 'channel',
-    group: 'hongguo',
-    id: 'UCoQbbWu6qnDEs_Z_XgWwu6Q',
-  },
-  {
     key: 'UCyF1RiWMcJdn0gV8bw29lRQ',
     name: '飞扬漫剧TV',
     type: 'channel',
@@ -1002,13 +945,6 @@ export const AI_MANJU_SOURCES: AiManjuSource[] = [
     type: 'channel',
     group: 'hongguo',
     id: 'UCoBvn6c9rvkskiuc7ZDS8KQ',
-  },
-  {
-    key: 'UCAylP-dfcI51BchxSVHqCIQ',
-    name: '南柯追漫剧',
-    type: 'channel',
-    group: 'hongguo',
-    id: 'UCAylP-dfcI51BchxSVHqCIQ',
   },
   {
     key: 'UC59T80NEtlWCIB22ZZ2f2Vg',
@@ -1192,13 +1128,6 @@ export const AI_MANJU_SOURCES: AiManjuSource[] = [
     type: 'channel',
     group: 'mine',
     id: 'UC8JUfBtKkgSVmWPx6b71xHA',
-  },
-  {
-    key: 'UCrLnpLbymnaOLWyV_tKpOVg',
-    name: '星月漫剧场',
-    type: 'channel',
-    group: 'mine',
-    id: 'UCrLnpLbymnaOLWyV_tKpOVg',
   },
   {
     key: 'UCKkQCiCP8_RDFwzhZXbEtow',
@@ -1535,13 +1464,6 @@ export const AI_MANJU_SOURCES: AiManjuSource[] = [
     id: 'UCYz8ms3GNw4lzFytkxV331A',
   },
   // 2026-11-29 每週自動收進：使用者在網頁「管理追蹤」加的頻道（promote_ai.py）
-  {
-    key: 'UCRb8DfT8eh8znuOnrQ0Gn4A',
-    name: 'Marcel Cisneros',
-    type: 'channel',
-    group: 'mine',
-    id: 'UCRb8DfT8eh8znuOnrQ0Gn4A',
-  },
   {
     key: 'UC5aNTDBXvtth_lTrd7lGcYw',
     name: '行星劇院—Planet Drama',
