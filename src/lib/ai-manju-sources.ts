@@ -1421,13 +1421,6 @@ export const AI_MANJU_SOURCES: AiManjuSource[] = [
     id: 'UCxhcQY9CAB6gfqRMkv12V3Q',
   },
   {
-    key: 'UCXVb9seZjQOaiVqTGH-V8qw',
-    name: 'A劇熱播榜. A Drama Picks',
-    type: 'channel',
-    group: 'mine',
-    id: 'UCXVb9seZjQOaiVqTGH-V8qw',
-  },
-  {
     key: 'UCFW-4C5wc1F2bpIsODn8xDw',
     name: '小离渊',
     type: 'channel',
