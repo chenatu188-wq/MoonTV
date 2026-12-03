@@ -46,6 +46,44 @@ function saveProgress(p: Record<string, number>) {
   }
 }
 
+/** 播放纪录：每部剧一笔（最后看的那集），最近看的排最前面 */
+const HISTORY_KEY = 'moontv_douyin_history';
+const MAX_HISTORY = 100;
+
+interface HistoryItem {
+  dramaId: string;
+  /** 最后看的那集的影片编号 */
+  episodeId: string;
+  ep: number;
+  at: number;
+}
+
+function loadHistory(): HistoryItem[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+    if (!Array.isArray(v)) return [];
+    return v
+      .filter(
+        (h) =>
+          h &&
+          typeof h.dramaId === 'string' &&
+          typeof h.episodeId === 'string' &&
+          Number.isFinite(h.ep)
+      )
+      .slice(0, MAX_HISTORY);
+  } catch {
+    return [];
+  }
+}
+
+function saveHistory(list: HistoryItem[]) {
+  try {
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(list));
+  } catch {
+    // 存不了就算了
+  }
+}
+
 const formatDuration = (s: number) =>
   s > 0 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : '';
 
@@ -69,6 +107,23 @@ export default function DouyinDramas() {
     index: number;
   } | null>(null);
   const [progress, setProgress] = useState<Record<string, number>>({});
+  const [history, setHistory] = useState<HistoryItem[]>([]);
+  useEffect(() => setHistory(loadHistory()), []);
+  const recordHistory = (drama: DouyinDrama, index: number) => {
+    const e = drama.episodes[index];
+    if (!e) return;
+    const next = [
+      { dramaId: drama.id, episodeId: e.id, ep: e.ep || index + 1, at: Date.now() },
+      ...loadHistory().filter((h) => h.dramaId !== drama.id),
+    ].slice(0, MAX_HISTORY);
+    saveHistory(next);
+    setHistory(next);
+  };
+  const forgetHistory = (dramaId: string) => {
+    const next = loadHistory().filter((h) => h.dramaId !== dramaId);
+    saveHistory(next);
+    setHistory(next);
+  };
   // 网页全屏：播放器铺满整个浏览器视窗，换上一集／下一集也维持
   const [webFull, setWebFull] = useState(false);
   // 手机直拿时，网页全屏把画面转成横向：抖音嵌入播放器在直式画框里宽度固定（约 324px），
@@ -185,6 +240,7 @@ export default function DouyinDramas() {
 
   const play = (drama: DouyinDrama, index: number) => {
     setPlaying({ drama, index });
+    recordHistory(drama, index);
     const next = { ...loadProgress(), [drama.id]: drama.episodes[index].ep };
     saveProgress(next);
     setProgress(next);
@@ -209,7 +265,11 @@ export default function DouyinDramas() {
     const index = drama
       ? drama.episodes.findIndex((e) => e.id === want.episodeId)
       : -1;
-    if (drama && index >= 0) setPlaying({ drama, index });
+    if (drama && index >= 0) {
+      setPlaying({ drama, index });
+      recordHistory(drama, index);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state, deepLinked]);
   useEffect(() => {
     if (!playing) return;
@@ -278,6 +338,71 @@ export default function DouyinDramas() {
           关机时要等开机）
         </p>
       )}
+
+      {/* 播放纪录：最近看的剧排最前面，点了从上次看的那集接着看 */}
+      {(() => {
+        const rows = history.flatMap((h) => {
+          const drama = state?.dramas.find((d) => d.id === h.dramaId);
+          if (!drama) return [];
+          let index = drama.episodes.findIndex((e) => e.id === h.episodeId);
+          if (index < 0) index = drama.episodes.findIndex((e) => e.ep === h.ep);
+          if (index < 0) return [];
+          return [{ h, drama, index, e: drama.episodes[index] }];
+        });
+        if (rows.length === 0) return null;
+        return (
+          <div className='mb-5' data-douyin-history>
+            <div className='mb-2 flex flex-wrap items-center gap-2'>
+              <h3 className='text-sm font-bold text-gray-900 dark:text-gray-100'>
+                🕘 播放纪录
+                <span className='ml-1 text-xs font-normal text-gray-500 dark:text-gray-400'>
+                  {rows.length}
+                </span>
+              </h3>
+              <span className='text-xs text-gray-500 dark:text-gray-400'>
+                看过的剧会自动记住看到第几集，点了接着看 · 只存在这台装置
+              </span>
+            </div>
+            <HScroll resetKey={`dyh:${rows[0].h.dramaId}:${rows[0].h.ep}`} arrowTop='4.5rem'>
+              {rows.map(({ h, drama, index, e }) => (
+                <div key={h.dramaId} className='group relative w-28 shrink-0'>
+                  <a
+                    href={epHref(drama, index)}
+                    onClick={(ev) => takeOverClick(ev) && play(drama, index)}
+                    className='block w-full cursor-pointer text-left'
+                    data-douyin-history-card
+                  >
+                    <div className='relative aspect-[5/7] overflow-hidden rounded-lg bg-gray-200 dark:bg-gray-800'>
+                      {(e.cover || drama.cover) && (
+                        <img
+                          src={e.cover || drama.cover}
+                          alt={drama.name}
+                          loading='lazy'
+                          referrerPolicy='no-referrer'
+                          className='h-full w-full object-cover'
+                        />
+                      )}
+                      <span className='absolute bottom-1 left-1 rounded bg-black/70 px-1.5 text-[11px] text-white'>
+                        看到第 {e.ep || index + 1} 集
+                      </span>
+                    </div>
+                    <div className='mt-1 line-clamp-2 text-xs text-gray-900 dark:text-gray-100'>
+                      {drama.name}
+                    </div>
+                  </a>
+                  <button
+                    onClick={() => forgetHistory(h.dramaId)}
+                    className='absolute right-1 top-1 h-6 w-6 rounded-full bg-black/60 text-xs text-white opacity-80 hover:bg-black/80 group-hover:opacity-100'
+                    title='从播放纪录拿掉'
+                  >
+                    ×
+                  </button>
+                </div>
+              ))}
+            </HScroll>
+          </div>
+        );
+      })()}
 
       {state?.failed.map((f) => (
         <div
