@@ -1,4 +1,4 @@
-import { newsEmbedUrl, parseLivePage } from './news-channels';
+import { newsEmbedUrl, parseLivePage, ytErrorCode } from './news-channels';
 
 describe('parseLivePage', () => {
   it('取出直播中的影片与标题', () => {
@@ -62,5 +62,17 @@ describe('newsEmbedUrl', () => {
     expect(newsEmbedUrl({ videoId: '', channelId: 'UCabc' })).toContain(
       '/embed/live_stream?channel=UCabc&'
     );
+  });
+});
+
+describe('ytErrorCode', () => {
+  it('读出错误码', () => {
+    expect(ytErrorCode('{"event":"onError","info":150}')).toBe(150);
+    expect(ytErrorCode({ event: 'onError', info: 101 })).toBe(101);
+  });
+  it('其他讯息或看不懂的回 null', () => {
+    expect(ytErrorCode('{"event":"infoDelivery","info":{}}')).toBeNull();
+    expect(ytErrorCode('not json')).toBeNull();
+    expect(ytErrorCode(null)).toBeNull();
   });
 });
