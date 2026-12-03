@@ -5,7 +5,7 @@
  * 真正挡人的是 middleware（看 cookie 里的密码）；这里的 ROLE_COOKIE 只是给前端
  * 藏选单用的记号，不是密码，被改掉也只会多看到几个点了进不去的按钮。
  *
- * 开关：Railway 变数 ELDER_LIMIT=off 就整个不限制（记号也会被清掉，选单全部回来）。
+ * 开关在主密码登入的设置面板（ElderLimitCard → /api/elder-limit），关掉后记号会被清掉、选单全部回来。
  */
 
 export const ROLE_COOKIE = 'moontv_role';

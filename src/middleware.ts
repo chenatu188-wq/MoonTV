@@ -41,11 +41,11 @@ export async function middleware(request: NextRequest) {
       process.env.PASSWORD_ELDER,
     ].filter(Boolean);
     if (authInfo.password && validPasswords.includes(authInfo.password)) {
-      // 开关：Railway 变数 ELDER_LIMIT=off 就不限制长辈，没设或其他值都限制
+      // 开关在主密码的设置面板里（/api/elder-limit），关掉就不限制长辈
       const elder =
         !!process.env.PASSWORD_ELDER &&
         authInfo.password === process.env.PASSWORD_ELDER &&
-        process.env.ELDER_LIMIT !== 'off';
+        (await elderLimitOn(request));
       return withRole(request, elderGate(request, pathname, elder), elder);
     }
     // 访客密码：每个请求都跟「这一期」的密码比，换期后旧密码当场失效
@@ -78,6 +78,32 @@ export async function middleware(request: NextRequest) {
 
   // 签名验证失败或不存在签名
   return handleAuthFailure(request, pathname);
+}
+
+// 「限制长辈密码」开关：middleware 读不到硬碟，去问 API，记 10 秒免得每个请求都问。
+// 问不到（刚开机等）就看环境变数 ELDER_LIMIT，没设就是限制
+const ELDER_CACHE_MS = 10_000;
+let elderCache: { on: boolean; at: number } | null = null;
+async function elderLimitOn(request: NextRequest): Promise<boolean> {
+  if (elderCache && Date.now() - elderCache.at < ELDER_CACHE_MS) {
+    return elderCache.on;
+  }
+  const base = process.env.PORT
+    ? `http://127.0.0.1:${process.env.PORT}`
+    : request.nextUrl.origin;
+  try {
+    const r = await fetch(`${base}/api/elder-limit`, { cache: 'no-store' });
+    if (r.ok) {
+      const d = (await r.json()) as { limited?: unknown };
+      if (typeof d.limited === 'boolean') {
+        elderCache = { on: d.limited, at: Date.now() };
+        return d.limited;
+      }
+    }
+  } catch {
+    // 落到下面的预设值
+  }
+  return process.env.ELDER_LIMIT !== 'off';
 }
 
 // 长辈密码：大陆片源和 FB 都不给用。网页导去 AI 漫剧，API 直接拒绝
@@ -190,6 +216,6 @@ function shouldSkipAuth(pathname: string): boolean {
 // 配置middleware匹配规则
 export const config = {
   matcher: [
-    '/((?!_next/static|_next/image|favicon.ico|login|api/login|api/register|api/logout|api/cron|api/server-config).*)',
+    '/((?!_next/static|_next/image|favicon.ico|login|api/login|api/register|api/logout|api/cron|api/server-config|api/elder-limit).*)',
   ],
 };

@@ -6,6 +6,7 @@ import { Settings, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 
+import ElderLimitCard from '@/components/ElderLimitCard';
 import GuestPassCard from '@/components/GuestPassCard';
 
 export const SettingsButton: React.FC = () => {
@@ -168,6 +169,9 @@ export const SettingsButton: React.FC = () => {
         <div className='space-y-6'>
           {/* 访客密码：只有用主密码登入、而且有启用时才会显示 */}
           <GuestPassCard />
+
+          {/* 限制长辈密码：只有用主密码登入才会显示 */}
+          <ElderLimitCard />
 
           {/* 默认聚合搜索结果 */}
           <div className='flex items-center justify-between'>

@@ -37,8 +37,9 @@ RUN pnpm run build
 # ---- 第 3 阶段：生成运行时镜像 ----
 FROM node:20-alpine AS runner
 
-# 创建非 root 用户
-RUN addgroup -g 1001 -S nodejs && adduser -u 1001 -S nextjs -G nodejs
+# 创建非 root 用户；su-exec 给启动脚本降权用
+RUN addgroup -g 1001 -S nodejs && adduser -u 1001 -S nextjs -G nodejs \
+  && apk add --no-cache su-exec
 
 WORKDIR /app
 ENV NODE_ENV=production
@@ -57,8 +58,10 @@ COPY --from=builder --chown=nextjs:nodejs /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 COPY --from=builder --chown=nextjs:nodejs /app/config.json ./config.json
 
-# 切换到非特权用户
-USER nextjs
+# 启动脚本：先把 Railway 硬碟（/data，存「限制长辈密码」开关）交给 nextjs，再降权执行
+COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+RUN chmod 755 /usr/local/bin/docker-entrypoint.sh
+ENTRYPOINT ["docker-entrypoint.sh"]
 
 EXPOSE 3000
 
