@@ -19,6 +19,8 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
+import { elderCanSee, isElderClient } from '@/lib/elder';
+
 interface MobileBottomNavProps {
   /**
    * 主动指定当前激活的路径。当未提供时，自动使用 usePathname() 获取的路径。
@@ -34,7 +36,11 @@ const MobileBottomNav = ({ activePath }: MobileBottomNavProps) => {
   // 当前激活路径：优先使用传入的 activePath，否则回退到浏览器地址
   const currentActive = activePath ?? pathname;
 
-  const navItems = [
+  // 长辈密码登入：大陆片源和 FB 的入口不显示
+  const [elder, setElder] = useState(false);
+  useEffect(() => setElder(isElderClient()), []);
+
+  const allNavItems = [
     { icon: Home, label: '首页', href: '/' },
     { icon: Search, label: '搜索', href: '/search' },
     { icon: Wand2, label: 'AI 漫剧', href: '/ai-manju' },
@@ -48,6 +54,10 @@ const MobileBottomNav = ({ activePath }: MobileBottomNavProps) => {
     { icon: Clapperboard, label: '短剧', href: '/browse?category=duanju' },
     { icon: Sparkles, label: '动漫', href: '/browse?category=anime3d' },
   ];
+
+  const navItems = elder
+    ? allNavItems.filter((it) => elderCanSee(it.href))
+    : allNavItems;
 
   const isActive = (href: string) => {
     const typeMatch = href.match(/type=([^&]+)/)?.[1];

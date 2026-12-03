@@ -3,6 +3,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 
 import { getAuthInfoFromCookie } from '@/lib/auth';
+import {
+  ELDER_HOME,
+  ELDER_ROLE,
+  isElderBlocked,
+  ROLE_COOKIE,
+} from '@/lib/elder';
 import { currentGuestPass } from '@/lib/guest-pass';
 
 export async function middleware(request: NextRequest) {
@@ -35,7 +41,12 @@ export async function middleware(request: NextRequest) {
       process.env.PASSWORD_ELDER,
     ].filter(Boolean);
     if (authInfo.password && validPasswords.includes(authInfo.password)) {
-      return NextResponse.next();
+      // 开关：Railway 变数 ELDER_LIMIT=off 就不限制长辈，没设或其他值都限制
+      const elder =
+        !!process.env.PASSWORD_ELDER &&
+        authInfo.password === process.env.PASSWORD_ELDER &&
+        process.env.ELDER_LIMIT !== 'off';
+      return withRole(request, elderGate(request, pathname, elder), elder);
     }
     // 访客密码：每个请求都跟「这一期」的密码比，换期后旧密码当场失效
     const guest = await currentGuestPass();
@@ -67,6 +78,40 @@ export async function middleware(request: NextRequest) {
 
   // 签名验证失败或不存在签名
   return handleAuthFailure(request, pathname);
+}
+
+// 长辈密码：大陆片源和 FB 都不给用。网页导去 AI 漫剧，API 直接拒绝
+function elderGate(
+  request: NextRequest,
+  pathname: string,
+  elder: boolean
+): NextResponse {
+  if (!elder || !isElderBlocked(pathname)) return NextResponse.next();
+  if (pathname.startsWith('/api')) {
+    return NextResponse.json({ error: '这个功能没有开放' }, { status: 403 });
+  }
+  return NextResponse.redirect(new URL(ELDER_HOME, request.url));
+}
+
+// 给前端藏选单用的记号：长辈补上，其他人有残留就清掉
+function withRole(
+  request: NextRequest,
+  response: NextResponse,
+  elder: boolean
+): NextResponse {
+  const has = request.cookies.get(ROLE_COOKIE)?.value === ELDER_ROLE;
+  if (elder && !has) {
+    const expires = new Date();
+    expires.setDate(expires.getDate() + 400);
+    response.cookies.set(ROLE_COOKIE, ELDER_ROLE, {
+      path: '/',
+      expires,
+      sameSite: 'lax',
+    });
+  } else if (!elder && has) {
+    response.cookies.set(ROLE_COOKIE, '', { path: '/', expires: new Date(0) });
+  }
+  return response;
 }
 
 // 验证签名
