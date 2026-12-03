@@ -20,6 +20,7 @@ import {
 } from '@/lib/db.client';
 import { SearchResult } from '@/lib/types';
 import { getVideoResolutionFromM3u8, processImageUrl } from '@/lib/utils';
+import { playlistHasDisguisedSegments } from '@/lib/hls-disguise';
 import { ensureVideoSource } from '@/lib/video-source';
 
 import EpisodeSelector from '@/components/EpisodeSelector';
@@ -1157,65 +1158,80 @@ function PlayPageClient() {
             // true，但那条路在 iPhone 上不稳；只要没有一般的 MediaSource 就走原生。
             const onlyManagedMse =
               typeof window !== 'undefined' && !('MediaSource' in window);
-            if (
-              !Hls ||
-              !Hls.isSupported() ||
-              (canNativeHls && onlyManagedMse)
-            ) {
-              if (!canNativeHls) {
-                console.error('[hls] 無 MSE 也無原生 HLS，此瀏覽器播不了');
-                return;
-              }
-              console.warn('[hls] 無 MSE，改用原生 HLS 播放');
+            const startNative = () => {
               // crossOrigin='anonymous' 會讓原生播放以 CORS 模式請求分片，
               // 多數片源 CDN 不回 ACAO 標頭，留著就直接播不出來。
               video.removeAttribute('crossorigin');
               video.crossOrigin = null;
               video.src = url;
               video.load();
+            };
+
+            const startHlsJs = () => {
+              const hls = new Hls({
+                debug: false, // 关闭日志
+                enableWorker: true, // WebWorker 解码，降低主线程压力
+                lowLatencyMode: true, // 开启低延迟 LL-HLS
+
+                /* 缓冲/内存相关 */
+                maxBufferLength: 30, // 前向缓冲最大 30s，过大容易导致高延迟
+                backBufferLength: 30, // 仅保留 30s 已播放内容，避免内存占用
+                maxBufferSize: 60 * 1000 * 1000, // 约 60MB，超出后触发清理
+
+                /* 自定义loader */
+                loader: blockAdEnabledRef.current
+                  ? CustomHlsJsLoader
+                  : Hls.DefaultConfig.loader,
+              });
+
+              hls.loadSource(url);
+              hls.attachMedia(video);
+              video.hls = hls;
+
+              ensureVideoSource(video, url);
+
+              hls.on(Hls.Events.ERROR, function (event: any, data: any) {
+                console.error('HLS Error:', event, data);
+                if (data.fatal) {
+                  switch (data.type) {
+                    case Hls.ErrorTypes.NETWORK_ERROR:
+                      console.log('网络错误，尝试恢复...');
+                      hls.startLoad();
+                      break;
+                    case Hls.ErrorTypes.MEDIA_ERROR:
+                      console.log('媒体错误，尝试恢复...');
+                      hls.recoverMediaError();
+                      break;
+                    default:
+                      console.log('无法恢复的错误');
+                      hls.destroy();
+                      break;
+                  }
+                }
+              });
+            };
+
+            // 记下这次要播的网址：iPhone 要先查清单（非同步），查完若已换集就不播
+            video.dataset.hlsUrl = url;
+            if (!Hls || !Hls.isSupported()) {
+              if (!canNativeHls) {
+                console.error('[hls] 無 MSE 也無原生 HLS，此瀏覽器播不了');
+                return;
+              }
+              console.warn('[hls] 無 MSE，改用原生 HLS 播放');
+              startNative();
               return;
             }
-            const hls = new Hls({
-              debug: false, // 关闭日志
-              enableWorker: true, // WebWorker 解码，降低主线程压力
-              lowLatencyMode: true, // 开启低延迟 LL-HLS
-
-              /* 缓冲/内存相关 */
-              maxBufferLength: 30, // 前向缓冲最大 30s，过大容易导致高延迟
-              backBufferLength: 30, // 仅保留 30s 已播放内容，避免内存占用
-              maxBufferSize: 60 * 1000 * 1000, // 约 60MB，超出后触发清理
-
-              /* 自定义loader */
-              loader: blockAdEnabledRef.current
-                ? CustomHlsJsLoader
-                : Hls.DefaultConfig.loader,
-            });
-
-            hls.loadSource(url);
-            hls.attachMedia(video);
-            video.hls = hls;
-
-            ensureVideoSource(video, url);
-
-            hls.on(Hls.Events.ERROR, function (event: any, data: any) {
-              console.error('HLS Error:', event, data);
-              if (data.fatal) {
-                switch (data.type) {
-                  case Hls.ErrorTypes.NETWORK_ERROR:
-                    console.log('网络错误，尝试恢复...');
-                    hls.startLoad();
-                    break;
-                  case Hls.ErrorTypes.MEDIA_ERROR:
-                    console.log('媒体错误，尝试恢复...');
-                    hls.recoverMediaError();
-                    break;
-                  default:
-                    console.log('无法恢复的错误');
-                    hls.destroy();
-                    break;
-                }
-              }
-            });
+            if (canNativeHls && onlyManagedMse) {
+              // iPhone 平常用内建播放器；片段伪装成图片的片源内建播不了，改用 hls.js
+              playlistHasDisguisedSegments(url).then((disguised) => {
+                if (video.dataset.hlsUrl !== url) return;
+                if (disguised) startHlsJs();
+                else startNative();
+              });
+              return;
+            }
+            startHlsJs();
           },
         },
         icons: {
