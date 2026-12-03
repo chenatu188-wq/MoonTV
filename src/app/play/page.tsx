@@ -27,7 +27,7 @@ import {
 } from '@/lib/db.client';
 import { SearchResult } from '@/lib/types';
 import { getVideoResolutionFromM3u8, processImageUrl } from '@/lib/utils';
-import { playlistHasDisguisedSegments } from '@/lib/hls-disguise';
+import { iosPlayMode } from '@/lib/hls-disguise';
 import { diagMark, diagStart } from '@/lib/play-diag';
 import { ensureVideoSource } from '@/lib/video-source';
 
@@ -1427,13 +1427,13 @@ function PlayPageClient() {
             // true，但那条路在 iPhone 上不稳；只要没有一般的 MediaSource 就走原生。
             const onlyManagedMse =
               typeof window !== 'undefined' && !('MediaSource' in window);
-            const startNative = () => {
-              diagMark('path:native');
+            const startNative = (src = url) => {
+              diagMark(src === url ? 'path:native' : 'path:native-fixed');
               // crossOrigin='anonymous' 會讓原生播放以 CORS 模式請求分片，
               // 多數片源 CDN 不回 ACAO 標頭，留著就直接播不出來。
               video.removeAttribute('crossorigin');
               video.crossOrigin = null;
-              video.src = url;
+              video.src = src;
               video.load();
 
               // 原生路徑同樣要 watchdog：卡住就跳下一源（跟 hls.js 那條同規格）
@@ -1669,10 +1669,13 @@ function PlayPageClient() {
             }
             if (canNativeHls && onlyManagedMse) {
               // iPhone 平常用内建播放器；片段伪装成图片的片源内建播不了，改用 hls.js
-              playlistHasDisguisedSegments(url).then((disguised) => {
-                diagMark(`disguised=${disguised}`);
+              // 不合规格的清单改播伺服器修过的版本
+              iosPlayMode(url).then((mode) => {
+                diagMark(`mode=${mode}`);
                 if (video.dataset.hlsUrl !== url) return;
-                if (disguised) startHlsJs();
+                if (mode === 'hlsjs') startHlsJs();
+                else if (mode === 'fix')
+                  startNative(`/api/hls-fix?url=${encodeURIComponent(url)}`);
                 else startNative();
               });
               return;
