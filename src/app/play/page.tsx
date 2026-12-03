@@ -1159,8 +1159,23 @@ function PlayPageClient() {
             // true，但那条路在 iPhone 上不稳；只要没有一般的 MediaSource 就走原生。
             const onlyManagedMse =
               typeof window !== 'undefined' && !('MediaSource' in window);
-            const startNative = (src = url) => {
+            // 原生播放出错时的下一招（只认这一次的尝试，换集换源后不再触发）
+            let nativeTry = 0;
+            const startNative = (src = url, onFail?: () => void) => {
               diagMark(src === url ? 'path:native' : 'path:native-fixed');
+              const myTry = ++nativeTry;
+              if (onFail) {
+                video.addEventListener(
+                  'error',
+                  () => {
+                    if (video.dataset.hlsUrl !== url || myTry !== nativeTry)
+                      return;
+                    diagMark(`native-fail code=${video.error?.code}`);
+                    onFail();
+                  },
+                  { once: true }
+                );
+              }
               // crossOrigin='anonymous' 會讓原生播放以 CORS 模式請求分片，
               // 多數片源 CDN 不回 ACAO 標頭，留著就直接播不出來。
               video.removeAttribute('crossorigin');
@@ -1251,13 +1266,20 @@ function PlayPageClient() {
             if (canNativeHls && onlyManagedMse) {
               // iPhone 平常用内建播放器；片段伪装成图片的片源内建播不了，改用 hls.js
               // 不合规格的清单改播伺服器修过的版本
-              iosPlayMode(url).then((mode) => {
-                diagMark(`mode=${mode}`);
+              // 原生播不了就退到修过的清单，再播不了就改用 hls.js
+              const fixedUrl = `/api/hls-fix?url=${encodeURIComponent(url)}`;
+              const tryHlsJs = () => {
+                nativeTry++;
+                video.removeAttribute('src');
+                startHlsJs();
+              };
+              const tryFixed = () => startNative(fixedUrl, tryHlsJs);
+              iosPlayMode(url).then(({ mode, why }) => {
+                diagMark(`mode=${mode} ${why}`);
                 if (video.dataset.hlsUrl !== url) return;
                 if (mode === 'hlsjs') startHlsJs();
-                else if (mode === 'fix')
-                  startNative(`/api/hls-fix?url=${encodeURIComponent(url)}`);
-                else startNative();
+                else if (mode === 'fix') tryFixed();
+                else startNative(url, tryFixed);
               });
               return;
             }
