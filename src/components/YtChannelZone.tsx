@@ -80,6 +80,9 @@ export const DANCE_ZONE: ZoneConfig = {
   bigPlayer: true,
 };
 
+/** 播放纪录最多留几首 */
+const MAX_HISTORY = 200;
+
 const ZoneContext = createContext<ZoneConfig>(MUSIC_ZONE);
 
 async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
@@ -292,6 +295,64 @@ function FavoritesRow({
   );
 }
 
+/** 播放纪录：播过的歌自动记下来（最新的排最前面），点了从那首开始往后播 */
+function HistoryRow({
+  history,
+  playingId,
+  onPlay,
+  onClear,
+}: {
+  history: FavoriteSong[];
+  playingId: string | null;
+  onPlay: (videos: YtVideo[], index: number, from: string) => void;
+  onClear: () => void;
+}) {
+  const Z = useContext(ZoneContext);
+  if (history.length === 0) return null;
+  const videos = favoritesAsVideos(history).map((v) => ({
+    ...v,
+    sourceKey: `${Z.storage}-history`,
+    sourceName: '播放纪录',
+  }));
+  return (
+    <div className='mb-6' data-music-history>
+      <div className='mb-2 flex flex-wrap items-center gap-2'>
+        <h2 className='text-sm font-bold text-gray-900 dark:text-gray-100'>
+          🕘 播放纪录（{history.length} {Z.unit}）
+        </h2>
+        <button
+          onClick={() => onPlay(videos, 0, '播放纪录')}
+          className='rounded-full bg-green-600 px-3 py-0.5 text-xs text-white hover:bg-green-500'
+        >
+          ▶ 全部播放
+        </button>
+        <button
+          onClick={() => {
+            if (window.confirm('清除全部播放纪录？')) onClear();
+          }}
+          className='rounded-full bg-gray-200 px-3 py-0.5 text-xs text-gray-700 hover:bg-gray-300 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600'
+          data-clear-history
+        >
+          清除
+        </button>
+        <span className='text-xs text-gray-500 dark:text-gray-400'>
+          播过的会自动记下来 · 只存在这台装置
+        </span>
+      </div>
+      <HScroll resetKey={`hist:${history[0]?.videoId}`} arrowTop='2.75rem'>
+        {videos.map((v, i) => (
+          <VideoCard
+            key={v.videoId}
+            v={v}
+            playing={v.videoId === playingId}
+            onClick={() => onPlay(videos, i, '播放纪录')}
+          />
+        ))}
+      </HScroll>
+    </div>
+  );
+}
+
 /** YouTube 搜寻结果：放在我的最爱下面 */
 function SearchResults({
   result,
@@ -452,6 +513,7 @@ export default function YtChannelZone({ zone: Z }: { zone: ZoneConfig }) {
   /** 存 sessionStorage：只跟着这个分页 */
   const VOLUME_KEY = `${Z.storage}_volume`;
   const FAVORITES_KEY = `${Z.storage}_favorites`;
+  const HISTORY_KEY = `${Z.storage}_history`;
   const [follows, setFollows] = useState<Follow[] | null>(null);
   const [pending, setPending] = useState<{ op: string; id: string }[]>([]);
   const [error, setError] = useState('');
@@ -507,6 +569,7 @@ export default function YtChannelZone({ zone: Z }: { zone: ZoneConfig }) {
     };
   }, [webFull]);
   const [favorites, setFavorites] = useState<FavoriteSong[]>([]);
+  const [history, setHistory] = useState<FavoriteSong[]>([]);
   const [query, setQuery] = useState('');
   const [searchResult, setSearchResult] = useState<{
     q: string;
@@ -639,10 +702,15 @@ export default function YtChannelZone({ zone: Z }: { zone: ZoneConfig }) {
           JSON.parse(localStorage.getItem(FAVORITES_KEY) || '[]')
         )
       );
+      setHistory(
+        sanitizeFavorites(
+          JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]')
+        ).slice(0, MAX_HISTORY)
+      );
     } catch {
       // 读不到就用预设
     }
-  }, [FAVORITES_KEY, LOOP_KEY, Z.api]);
+  }, [FAVORITES_KEY, HISTORY_KEY, LOOP_KEY, Z.api]);
 
   const post = async (body: Record<string, unknown>) => {
     setBusy(true);
@@ -791,6 +859,40 @@ export default function YtChannelZone({ zone: Z }: { zone: ZoneConfig }) {
   }, [queueVideos, startAt, loop]);
 
   const current = queue ? queue.videos[queue.index] : null;
+
+  const updateHistory = useCallback(
+    (fn: (list: FavoriteSong[]) => FavoriteSong[]) =>
+      setHistory((cur) => {
+        const next = fn(cur);
+        try {
+          localStorage.setItem(HISTORY_KEY, JSON.stringify(next));
+        } catch {
+          // 存不了就算了
+        }
+        return next;
+      }),
+    [HISTORY_KEY]
+  );
+  // 播放纪录：换到新的一首就记下来（贴网址的影片要等标题载入完才记）
+  const curId = current?.videoId;
+  const curTitle = current?.title;
+  const curThumb = current?.thumbnail;
+  const curChannel = current?.channel || queue?.from || '';
+  useEffect(() => {
+    if (!curId || !curTitle || curTitle === '载入中…') return;
+    updateHistory((list) =>
+      [
+        {
+          videoId: curId,
+          title: curTitle,
+          thumbnail: curThumb || `https://i.ytimg.com/vi/${curId}/hqdefault.jpg`,
+          channel: curChannel,
+          addedAt: Date.now(),
+        },
+        ...list.filter((h) => h.videoId !== curId),
+      ].slice(0, MAX_HISTORY)
+    );
+  }, [curId, curTitle, curThumb, curChannel, updateHistory]);
   const embed = queue
     ? musicEmbedUrl(
         queue.videos.map((v) => v.videoId),
@@ -900,11 +1002,19 @@ export default function YtChannelZone({ zone: Z }: { zone: ZoneConfig }) {
               onBack={() => setOpened(null)}
             />
           ) : (
-            <FavoritesRow
-              favorites={favorites}
-              playingId={current?.videoId ?? null}
-              onPlay={play}
-            />
+            <>
+              <HistoryRow
+                history={history}
+                playingId={current?.videoId ?? null}
+                onPlay={play}
+                onClear={() => updateHistory(() => [])}
+              />
+              <FavoritesRow
+                favorites={favorites}
+                playingId={current?.videoId ?? null}
+                onPlay={play}
+              />
+            </>
           )}
 
           {!opened && searchResult && (
