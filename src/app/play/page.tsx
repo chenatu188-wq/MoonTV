@@ -21,6 +21,7 @@ import {
 import { SearchResult } from '@/lib/types';
 import { getVideoResolutionFromM3u8, processImageUrl } from '@/lib/utils';
 import { playlistHasDisguisedSegments } from '@/lib/hls-disguise';
+import { diagMark, diagStart } from '@/lib/play-diag';
 import { ensureVideoSource } from '@/lib/video-source';
 
 import EpisodeSelector from '@/components/EpisodeSelector';
@@ -1159,6 +1160,7 @@ function PlayPageClient() {
             const onlyManagedMse =
               typeof window !== 'undefined' && !('MediaSource' in window);
             const startNative = () => {
+              diagMark('path:native');
               // crossOrigin='anonymous' 會讓原生播放以 CORS 模式請求分片，
               // 多數片源 CDN 不回 ACAO 標頭，留著就直接播不出來。
               video.removeAttribute('crossorigin');
@@ -1168,6 +1170,7 @@ function PlayPageClient() {
             };
 
             const startHlsJs = () => {
+              diagMark('path:hlsjs');
               const hls = new Hls({
                 debug: false, // 关闭日志
                 enableWorker: true, // WebWorker 解码，降低主线程压力
@@ -1187,10 +1190,27 @@ function PlayPageClient() {
               hls.loadSource(url);
               hls.attachMedia(video);
               video.hls = hls;
+              // 诊断：hls.js 前几个阶段有没有走到
+              let fragLogs = 0;
+              hls.on(Hls.Events.MEDIA_ATTACHED, () => diagMark('hls:attached'));
+              hls.on(Hls.Events.MANIFEST_PARSED, () =>
+                diagMark('hls:manifest')
+              );
+              hls.on(Hls.Events.FRAG_LOADED, () => {
+                if (fragLogs++ < 3) diagMark('hls:frag-loaded');
+              });
+              hls.on(Hls.Events.FRAG_BUFFERED, () => {
+                if (fragLogs++ < 6) diagMark('hls:frag-buffered');
+              });
 
               ensureVideoSource(video, url);
 
               hls.on(Hls.Events.ERROR, function (event: any, data: any) {
+                diagMark(
+                  `hls:${data?.type}/${data?.details}${
+                    data?.fatal ? ' FATAL' : ''
+                  }`
+                );
                 console.error('HLS Error:', event, data);
                 if (data.fatal) {
                   switch (data.type) {
@@ -1213,6 +1233,12 @@ function PlayPageClient() {
 
             // 记下这次要播的网址：iPhone 要先查清单（非同步），查完若已换集就不播
             video.dataset.hlsUrl = url;
+            diagStart(video, url);
+            diagMark(
+              `start mse=${'MediaSource' in window} hlsOK=${
+                !!Hls && Hls.isSupported()
+              } native=${canNativeHls}`
+            );
             if (!Hls || !Hls.isSupported()) {
               if (!canNativeHls) {
                 console.error('[hls] 無 MSE 也無原生 HLS，此瀏覽器播不了');
@@ -1225,6 +1251,7 @@ function PlayPageClient() {
             if (canNativeHls && onlyManagedMse) {
               // iPhone 平常用内建播放器；片段伪装成图片的片源内建播不了，改用 hls.js
               playlistHasDisguisedSegments(url).then((disguised) => {
+                diagMark(`disguised=${disguised}`);
                 if (video.dataset.hlsUrl !== url) return;
                 if (disguised) startHlsJs();
                 else startNative();
