@@ -548,7 +548,8 @@ function FacebookClient() {
             {playing.mp4 && !useEmbed ? (
               // 不加 key：同一个 <video> 换片，全萤幕才不会跳掉
               <video
-                src={playing.mp4}
+                // FB 不让别的网站的 <video> 直接载入，改由我们的伺服器代抓
+                src={`/api/facebook/video?u=${encodeURIComponent(playing.mp4)}`}
                 poster={playing.thumbnail}
                 controls
                 autoPlay
