@@ -15,6 +15,17 @@ const FRESH_MS = 5 * 60 * 1000;
 let cache: { list: NewsLive[]; at: number } | null = null;
 let inflight: Promise<NewsLive[]> | null = null;
 
+/** 页面里有哪些线索，除错用 */
+function clues(html: string): string {
+  const status =
+    /"playabilityStatus":\{"status":"(\w+)"/.exec(html)?.[1] ?? '无';
+  const ids = Array.from(
+    new Set(Array.from(html.matchAll(/"videoId":"([\w-]{11})"/g), (m) => m[1]))
+  ).slice(0, 3);
+  const live = /"isLive(?:Now)?":true/.test(html);
+  return `playability=${status} live=${live} ids=${ids.join('/')}`;
+}
+
 async function probe(ch: (typeof NEWS_CHANNELS)[number]): Promise<NewsLive> {
   const base = { ...ch, videoId: '', title: '', live: false };
   try {
@@ -35,7 +46,7 @@ async function probe(ch: (typeof NEWS_CHANNELS)[number]): Promise<NewsLive> {
           ...base,
           why: `页面找不到影片（${html.length} 字，${
             new URL(r.url).pathname
-          }）`,
+          }，${clues(html)}）`,
         };
   } catch (e) {
     return { ...base, why: e instanceof Error ? e.name : 'error' };
