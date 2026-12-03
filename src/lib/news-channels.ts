@@ -228,3 +228,25 @@ export function ytErrorCode(data: unknown): number | null {
   if (!msg || typeof msg !== 'object' || msg.event !== 'onError') return null;
   return typeof msg.info === 'number' ? msg.info : null;
 }
+
+/** YouTube 播放器回报的状态：播放状态（1 播放中）和是不是静音；看不懂回 null */
+export function ytPlayerInfo(
+  data: unknown
+): { state: number | null; muted: boolean | null } | null {
+  let msg: { event?: unknown; info?: unknown };
+  try {
+    msg = typeof data === 'string' ? JSON.parse(data) : (data as typeof msg);
+  } catch {
+    return null;
+  }
+  if (!msg || typeof msg !== 'object') return null;
+  if (msg.event === 'onStateChange' && typeof msg.info === 'number') {
+    return { state: msg.info, muted: null };
+  }
+  if (msg.event !== 'infoDelivery' || !msg.info || typeof msg.info !== 'object')
+    return null;
+  const info = msg.info as { playerState?: unknown; muted?: unknown };
+  const state = typeof info.playerState === 'number' ? info.playerState : null;
+  const muted = typeof info.muted === 'boolean' ? info.muted : null;
+  return state === null && muted === null ? null : { state, muted };
+}

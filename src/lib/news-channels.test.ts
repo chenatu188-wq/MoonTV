@@ -1,4 +1,9 @@
-import { newsEmbedUrl, parseLivePage, ytErrorCode } from './news-channels';
+import {
+  newsEmbedUrl,
+  parseLivePage,
+  ytErrorCode,
+  ytPlayerInfo,
+} from './news-channels';
 
 describe('parseLivePage', () => {
   it('取出直播中的影片与标题', () => {
@@ -89,5 +94,25 @@ describe('ytErrorCode', () => {
     expect(ytErrorCode('{"event":"infoDelivery","info":{}}')).toBeNull();
     expect(ytErrorCode('not json')).toBeNull();
     expect(ytErrorCode(null)).toBeNull();
+  });
+});
+
+describe('ytPlayerInfo', () => {
+  it('读出播放状态和静音', () => {
+    expect(
+      ytPlayerInfo(
+        '{"event":"infoDelivery","info":{"playerState":1,"muted":true}}'
+      )
+    ).toEqual({ state: 1, muted: true });
+    expect(ytPlayerInfo({ event: 'onStateChange', info: 2 })).toEqual({
+      state: 2,
+      muted: null,
+    });
+  });
+  it('没有相关资讯回 null', () => {
+    expect(
+      ytPlayerInfo('{"event":"infoDelivery","info":{"volume":5}}')
+    ).toBeNull();
+    expect(ytPlayerInfo('x')).toBeNull();
   });
 });

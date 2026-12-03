@@ -7,6 +7,7 @@ import {
   NEWS_CHANNELS,
   newsEmbedUrl,
   ytErrorCode,
+  ytPlayerInfo,
 } from '@/lib/news-channels';
 
 import PageLayout from '@/components/PageLayout';
@@ -25,6 +26,9 @@ function startLabel(sec: number): string {
 
 /** 上次看哪一台，下次打开直接播那台（每台装置各自记） */
 const LAST_KEY = 'moontv_news_last';
+
+/** 有声自动播放等多久没播起来，就改静音播 */
+const AUTOPLAY_WAIT_MS = 4000;
 
 /** 这几个错误码是「版权方不准在别的网站播」，只能去 YouTube 看 */
 const EMBED_BLOCKED = new Set([101, 150, 152, 153]);
@@ -93,17 +97,31 @@ export default function NewsPage() {
   // 播不了的直播（记网址，同一台换了节目影片不同就再试一次）
   const [blocked, setBlocked] = useState<Set<string>>(() => new Set());
   const iframeRef = useRef<HTMLIFrameElement>(null);
+  // 手机浏览器不准「有声音的自动播放」：几秒内没播起来就改静音播，画面上放「开声音」按钮
+  const [muted, setMuted] = useState(false);
+  const ytCommand = (func: string, args: unknown[] = []) =>
+    iframeRef.current?.contentWindow?.postMessage(
+      JSON.stringify({ event: 'command', func, args }),
+      '*'
+    );
   useEffect(() => {
     if (!embed) return;
     const url = embed.url;
     let heard = false;
+    let playing = false;
+    setMuted(false);
     const onMessage = (e: MessageEvent) => {
       if (e.source !== iframeRef.current?.contentWindow) return;
       heard = true;
       const code = ytErrorCode(e.data);
       if (code !== null && EMBED_BLOCKED.has(code)) {
         setBlocked((cur) => new Set(cur).add(url));
+        return;
       }
+      const info = ytPlayerInfo(e.data);
+      if (!info) return;
+      if (info.state === 1) playing = true;
+      if (info.muted !== null) setMuted(info.muted);
     };
     window.addEventListener('message', onMessage);
     // 要先丢一句 listening，播放器才会回报（包括错误）；它什么时候准备好不一定，每半秒丢一次
@@ -115,11 +133,24 @@ export default function NewsPage() {
         '*'
       );
     }, 500);
+    const fallback = setTimeout(() => {
+      if (playing) return;
+      ytCommand('mute');
+      ytCommand('playVideo');
+      setMuted(true);
+    }, AUTOPLAY_WAIT_MS);
     return () => {
       window.removeEventListener('message', onMessage);
       clearInterval(timer);
+      clearTimeout(fallback);
     };
   }, [embed]);
+  const unmute = () => {
+    ytCommand('unMute');
+    ytCommand('setVolume', [100]);
+    ytCommand('playVideo');
+    setMuted(false);
+  };
   const embedBlocked = !!embed && blocked.has(embed.url);
 
   const playerBoxRef = useRef<HTMLDivElement>(null);
@@ -207,7 +238,7 @@ export default function NewsPage() {
         <div className='mx-auto max-w-5xl'>
           <div
             ref={playerBoxRef}
-            className='aspect-video w-full scroll-mt-4 overflow-hidden rounded-xl bg-black'
+            className='relative aspect-video w-full scroll-mt-4 overflow-hidden rounded-xl bg-black'
           >
             {embed && embedBlocked && active && (
               <div
@@ -241,6 +272,16 @@ export default function NewsPage() {
                 allowFullScreen
                 data-news-player
               />
+            )}
+            {embed && !embedBlocked && muted && (
+              <button
+                type='button'
+                onClick={unmute}
+                className='absolute left-1/2 top-3 -translate-x-1/2 rounded-full bg-red-600 px-5 py-2.5 text-base font-bold text-white shadow-lg hover:bg-red-500'
+                data-news-unmute
+              >
+                🔊 点一下开声音
+              </button>
             )}
           </div>
           {active && (
