@@ -83,6 +83,10 @@ const PENDING_FOLLOWS_KEY = 'moontv_ai_manju_follow_pending';
 const MAX_FOLLOWS = MAX_CUSTOM_SOURCES;
 const CHIPS_KEY = 'moontv_ai_manju_chips_open';
 const MARKS_KEY = 'moontv_ai_manju_marks';
+/** 播放纪录：播过就自动记下看到哪，不用按标记 */
+const HISTORY_KEY = 'moontv_ai_manju_history';
+/** 播放中每隔几秒把进度写进播放纪录 */
+const HISTORY_SAVE_MS = 15_000;
 /** 置顶的频道（来源 key）。个人喜好，存在这台装置 */
 const PINS_KEY = 'moontv_ai_manju_pins';
 
@@ -617,16 +621,23 @@ function AiManjuClient() {
   const { marks, mark, unmark } = useWatchMarks<AiManjuVideo>(MARKS_KEY);
   const marksRef = useRef(marks);
   marksRef.current = marks;
+  const {
+    marks: history,
+    mark: recordHistory,
+    unmark: forgetHistory,
+  } = useWatchMarks<AiManjuVideo>(HISTORY_KEY);
+  const historyRef = useRef(history);
+  historyRef.current = history;
   const playerRef = useRef<HTMLIFrameElement>(null);
   const playingId = playing?.videoId ?? null;
   // 只在换影片时决定从哪里开始播：播到一半按标记不能让播放器重新载入
-  const startAt = useMemo(
-    () =>
-      resumeFrom(
-        marksRef.current.find((m) => m.id === playingId)?.seconds ?? 0
-      ),
-    [playingId]
-  );
+  // 收藏和播放纪录都有的话，用比较新的那笔
+  const startAt = useMemo(() => {
+    const found = [...marksRef.current, ...historyRef.current]
+      .filter((m) => m.id === playingId)
+      .sort((a, b) => b.at - a.at)[0];
+    return resumeFrom(found?.seconds ?? 0);
+  }, [playingId]);
   const position = usePlayerSeconds('youtube', playerRef, playingId, startAt);
   const playingMarked = marks.some((m) => m.id === playingId);
   // 卡片上的 ☆ 跟播放器的「标记」是同一份清单：先收藏，看过的会记住看到哪
@@ -643,6 +654,38 @@ function AiManjuClient() {
       mark(v.videoId, { ...v, description: '' }, position.current),
     [mark, position]
   );
+
+  // 播放纪录：一开始播就记一笔，之后定时更新进度，关掉时再记一次
+  const playingRef = useRef(playing);
+  playingRef.current = playing;
+  const saveHistory = useCallback(
+    (v: AiManjuVideo | null) => {
+      if (!v || !v.videoId) return;
+      recordHistory(
+        v.videoId,
+        { ...v, description: '' },
+        Math.max(position.current, 0)
+      );
+    },
+    [recordHistory, position]
+  );
+  useEffect(() => {
+    if (!playingId) return;
+    // 贴网址播放时标题是后来才补上的，所以存的时候拿最新的影片资料（同一支才算）
+    const latest = () =>
+      playingRef.current?.videoId === playingId ? playingRef.current : null;
+    let last = latest();
+    saveHistory(last);
+    const timer = setInterval(() => {
+      last = latest() ?? last;
+      saveHistory(last);
+    }, HISTORY_SAVE_MS);
+    return () => {
+      clearInterval(timer);
+      // 换片或关掉：这时 playingRef 已经是下一支，用刚才记住的这支存最后进度
+      saveHistory(latest() ?? last);
+    };
+  }, [playingId, saveHistory]);
 
   // 网页全屏：影片撑满整个浏览器视窗（不是系统全屏，可以切去别的视窗）
   const [webFull, setWebFull] = useState(false);
@@ -1497,6 +1540,26 @@ function AiManjuClient() {
           }}
           onRemove={series.unfollow}
           onDone={series.setDone}
+        />
+
+        {/* 播放纪录：播过的自动记下看到哪，点了接着播 */}
+        <WatchLaterStrip
+          title='播放纪录'
+          hint='看过的会自动记住看到哪，点了接着播 · 只存在这台装置'
+          zeroBadge='刚开始'
+          items={history.map((m) => ({
+            id: m.id,
+            title: m.video.title,
+            thumbnail: m.video.thumbnail,
+            note: m.video.channel || m.video.sourceName,
+            href: aiManjuHref(m.video),
+            seconds: m.seconds,
+          }))}
+          onPlay={(id) => {
+            const m = history.find((x) => x.id === id);
+            if (m) setPlaying(m.video);
+          }}
+          onRemove={forgetHistory}
         />
 
         {/* 我的收藏：卡片按 ☆ 或播放器按标记的影片 */}
