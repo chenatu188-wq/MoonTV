@@ -81,8 +81,25 @@ export function parseLivePage(html: string): {
 
 /** 嵌入播放器网址：有影片 ID 就播那支，没有就交给 YouTube 挑这个频道的直播 */
 export function newsEmbedUrl(ch: { videoId: string; channelId: string }) {
-  const q = 'autoplay=1&playsinline=1&rel=0';
+  // enablejsapi：播放器才会回报错误（被版权方禁止嵌入时要改显示「到 YouTube 看」）
+  const q = 'autoplay=1&playsinline=1&rel=0&enablejsapi=1';
   return ch.videoId
     ? `https://www.youtube.com/embed/${ch.videoId}?${q}`
     : `https://www.youtube.com/embed/live_stream?channel=${ch.channelId}&${q}`;
+}
+
+/**
+ * YouTube 播放器回报的错误码。101／150／152／153 都是「这支不能在别的网站播」
+ * （例如台视的 24 小时台被版权方限制），2／5／100 是影片坏了或不见了。
+ * 不是错误讯息回 null。
+ */
+export function ytErrorCode(data: unknown): number | null {
+  let msg: { event?: unknown; info?: unknown };
+  try {
+    msg = typeof data === 'string' ? JSON.parse(data) : (data as typeof msg);
+  } catch {
+    return null;
+  }
+  if (!msg || typeof msg !== 'object' || msg.event !== 'onError') return null;
+  return typeof msg.info === 'number' ? msg.info : null;
 }

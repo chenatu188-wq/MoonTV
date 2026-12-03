@@ -6,12 +6,22 @@ import {
   type NewsLive,
   NEWS_CHANNELS,
   newsEmbedUrl,
+  ytErrorCode,
 } from '@/lib/news-channels';
 
 import PageLayout from '@/components/PageLayout';
 
 /** 上次看哪一台，下次打开直接播那台（每台装置各自记） */
 const LAST_KEY = 'moontv_news_last';
+
+/** 这几个错误码是「版权方不准在别的网站播」，只能去 YouTube 看 */
+const EMBED_BLOCKED = new Set([101, 150, 152, 153]);
+
+function watchUrl(c: { videoId: string; channelId: string }): string {
+  return c.videoId
+    ? `https://www.youtube.com/watch?v=${c.videoId}`
+    : `https://www.youtube.com/channel/${c.channelId}/live`;
+}
 
 /** 还没查到直播影片前先用频道清单，按了也能播（交给 YouTube 挑频道的直播） */
 const PLACEHOLDER: NewsLive[] = NEWS_CHANNELS.map((c) => ({
@@ -64,6 +74,38 @@ export default function NewsPage() {
     }
   }, [ready, active, embed]);
 
+  // 播不了的直播（记网址，同一台换了节目影片不同就再试一次）
+  const [blocked, setBlocked] = useState<Set<string>>(() => new Set());
+  const iframeRef = useRef<HTMLIFrameElement>(null);
+  useEffect(() => {
+    if (!embed) return;
+    const url = embed.url;
+    let heard = false;
+    const onMessage = (e: MessageEvent) => {
+      if (e.source !== iframeRef.current?.contentWindow) return;
+      heard = true;
+      const code = ytErrorCode(e.data);
+      if (code !== null && EMBED_BLOCKED.has(code)) {
+        setBlocked((cur) => new Set(cur).add(url));
+      }
+    };
+    window.addEventListener('message', onMessage);
+    // 要先丢一句 listening，播放器才会回报（包括错误）；它什么时候准备好不一定，每半秒丢一次
+    let tries = 0;
+    const timer: ReturnType<typeof setInterval> = setInterval(() => {
+      if (heard || ++tries > 40) return clearInterval(timer);
+      iframeRef.current?.contentWindow?.postMessage(
+        JSON.stringify({ event: 'listening', id: 'news', channel: 'widget' }),
+        '*'
+      );
+    }, 500);
+    return () => {
+      window.removeEventListener('message', onMessage);
+      clearInterval(timer);
+    };
+  }, [embed]);
+  const embedBlocked = !!embed && blocked.has(embed.url);
+
   const playerBoxRef = useRef<HTMLDivElement>(null);
   const choose = (key: string) => {
     setActiveKey(key);
@@ -96,8 +138,30 @@ export default function NewsPage() {
             ref={playerBoxRef}
             className='aspect-video w-full scroll-mt-4 overflow-hidden rounded-xl bg-black'
           >
-            {embed && (
+            {embed && embedBlocked && active && (
+              <div
+                className='flex h-full w-full flex-col items-center justify-center gap-3 p-6 text-center text-white'
+                data-news-blocked
+              >
+                <p className='text-lg font-bold'>
+                  {active.name}不让在别的网站播这个直播
+                </p>
+                <p className='text-sm text-gray-300'>
+                  这是电视台在 YouTube 上的设定，我们这边改不了，要到 YouTube 看
+                </p>
+                <a
+                  href={watchUrl(active)}
+                  target='_blank'
+                  rel='noopener noreferrer'
+                  className='rounded-full bg-red-600 px-5 py-2 text-sm font-bold text-white hover:bg-red-500'
+                >
+                  ▶ 到 YouTube 看{active.name}
+                </a>
+              </div>
+            )}
+            {embed && !embedBlocked && (
               <iframe
+                ref={iframeRef}
                 key={embed.url}
                 src={embed.url}
                 title={active?.name ?? '新闻直播'}
@@ -138,6 +202,11 @@ export default function NewsPage() {
                         loading='lazy'
                         className='h-full w-full object-cover'
                       />
+                    )}
+                    {blocked.has(newsEmbedUrl(c)) && (
+                      <span className='absolute bottom-1.5 right-1.5 rounded bg-black/70 px-1.5 py-0.5 text-[10px] text-white'>
+                        要到 YouTube 看
+                      </span>
                     )}
                     {c.live && (
                       <span className='absolute left-1.5 top-1.5 rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-bold text-white'>
