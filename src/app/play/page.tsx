@@ -1153,7 +1153,15 @@ function PlayPageClient() {
             // Safari 內建的原生 HLS。（Android Chrome 有 MSE，行為不變。）
             const canNativeHls =
               video.canPlayType('application/vnd.apple.mpegurl') !== '';
-            if (!Hls || !Hls.isSupported()) {
+            // 新版 iPhone（iOS 17.1+）有 ManagedMediaSource，Hls.isSupported() 会是
+            // true，但那条路在 iPhone 上不稳；只要没有一般的 MediaSource 就走原生。
+            const onlyManagedMse =
+              typeof window !== 'undefined' && !('MediaSource' in window);
+            if (
+              !Hls ||
+              !Hls.isSupported() ||
+              (canNativeHls && onlyManagedMse)
+            ) {
               if (!canNativeHls) {
                 console.error('[hls] 無 MSE 也無原生 HLS，此瀏覽器播不了');
                 return;
