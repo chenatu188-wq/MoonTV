@@ -639,7 +639,6 @@ function AiManjuClient() {
     return resumeFrom(found?.seconds ?? 0);
   }, [playingId]);
   const position = usePlayerSeconds('youtube', playerRef, playingId, startAt);
-  const playingMarked = marks.some((m) => m.id === playingId);
   // 卡片上的 ☆ 跟播放器的「标记」是同一份清单：先收藏，看过的会记住看到哪
   const favCtx = useMemo(() => {
     const ids = new Set(marks.map((m) => m.id));
@@ -2020,23 +2019,6 @@ function AiManjuClient() {
                         🔔 追这部剧
                       </button>
                     ))}
-                  {playingMarked ? (
-                    <button
-                      onClick={() => unmark(playing.videoId)}
-                      className='rounded-full bg-amber-500 px-3 py-1.5 text-sm text-white hover:bg-amber-400'
-                      data-mark
-                    >
-                      ★ 已标记 · 取消
-                    </button>
-                  ) : (
-                    <button
-                      onClick={() => saveMark(playing)}
-                      className='rounded-full bg-white/10 px-3 py-1.5 text-sm text-white hover:bg-white/20'
-                      data-mark
-                    >
-                      ☆ 标记，下次继续看
-                    </button>
-                  )}
                   {playingChannelId &&
                     (isTracked(playingChannelId) ? (
                       <span className='rounded-full bg-white/10 px-3 py-1.5 text-sm text-gray-300'>

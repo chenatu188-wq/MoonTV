@@ -354,7 +354,6 @@ function TiktokManjuClient() {
       saveHistory(latest() ?? last);
     };
   }, [playingId, saveHistory]);
-  const playingMarked = marks.some((m) => m.id === playingId);
   const saveMark = useCallback(
     (v: TiktokManjuVideo) => mark(v.id, v, position.current),
     [mark, position]
@@ -1017,23 +1016,6 @@ function TiktokManjuClient() {
                 >
                   用口令找剧：{promoKeywordOf(playing.title)}
                 </a>
-              )}
-              {playingMarked ? (
-                <button
-                  onClick={() => unmark(playing.id)}
-                  className='shrink-0 rounded-full bg-amber-500 px-4 py-2 text-sm text-white hover:bg-amber-400'
-                  data-mark
-                >
-                  ★ 已标记 · 取消
-                </button>
-              ) : (
-                <button
-                  onClick={() => saveMark(playing)}
-                  className='shrink-0 rounded-full bg-white/10 px-4 py-2 text-sm text-white hover:bg-white/20'
-                  data-mark
-                >
-                  ☆ 标记，下次继续看
-                </button>
               )}
               {/* 这里的影片都来自已追踪的帐号，所以按钮是「取消追踪」 */}
               {pending.some(
