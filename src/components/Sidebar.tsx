@@ -9,6 +9,7 @@ import {
   Home,
   Menu,
   Music2,
+  Newspaper,
   PersonStanding,
   Search,
   Sparkles,
@@ -177,6 +178,11 @@ const Sidebar = ({ onToggle, activePath = '/' }: SidebarProps) => {
       icon: Sparkles,
       label: '动漫',
       href: '/browse?category=anime3d',
+    },
+    {
+      icon: Newspaper,
+      label: '新闻台',
+      href: '/news',
     },
     {
       icon: Wand2,
