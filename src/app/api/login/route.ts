@@ -112,8 +112,11 @@ export async function POST(req: NextRequest) {
           );
         }
         const guest = await currentGuestPass();
-        // 家庭区只有主密码和访客密码两种
-        if (!guest || password !== guest.code) {
+        // 家庭区：主密码、访客密码（定期换），和给长辈的固定密码 PASSWORD_ELDER（不会过期）
+        const validPasswords = [process.env.PASSWORD_ELDER, guest?.code].filter(
+          Boolean
+        );
+        if (!validPasswords.includes(password)) {
           recordFail(failLog, ip);
           return NextResponse.json(
             { ok: false, error: '密码错误' },
@@ -126,7 +129,10 @@ export async function POST(req: NextRequest) {
       const response = NextResponse.json({ ok: true });
       const cookieValue = await generateAuthCookie(undefined, password, true); // localstorage 模式包含 password
       const expires = new Date();
-      expires.setDate(expires.getDate() + 7); // 7天过期
+      // 长辈密码登入一次就一直有效（浏览器 cookie 上限约 400 天），其他 7 天过期
+      const elder =
+        !!process.env.PASSWORD_ELDER && password === process.env.PASSWORD_ELDER;
+      expires.setDate(expires.getDate() + (elder ? 400 : 7));
 
       response.cookies.set('auth', cookieValue, {
         path: '/',

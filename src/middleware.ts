@@ -29,7 +29,12 @@ export async function middleware(request: NextRequest) {
 
   // localstorage模式：在middleware中完成验证
   if (storageType === 'localstorage') {
-    if (authInfo.password && authInfo.password === process.env.PASSWORD) {
+    // 主密码、长辈固定密码（PASSWORD_ELDER，不会过期）
+    const validPasswords = [
+      process.env.PASSWORD,
+      process.env.PASSWORD_ELDER,
+    ].filter(Boolean);
+    if (authInfo.password && validPasswords.includes(authInfo.password)) {
       return NextResponse.next();
     }
     // 访客密码：每个请求都跟「这一期」的密码比，换期后旧密码当场失效
