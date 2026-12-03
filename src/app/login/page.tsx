@@ -3,7 +3,7 @@
 'use client';
 
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 
 import { ThemeToggle } from '@/components/ThemeToggle';
 
@@ -164,8 +164,29 @@ function LoginPageClient() {
             </button>
           )}
         </form>
+        <AndroidAppLink />
       </div>
     </div>
+  );
+}
+
+/** 登入页下方的「下载 Android App」；iPhone 和已经在 App 里面（WebView）就不显示 */
+function AndroidAppLink() {
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    const ua = navigator.userAgent;
+    setShow(!/iPhone|iPad|iPod/i.test(ua) && !/; wv\)/.test(ua));
+  }, []);
+  if (!show) return null;
+  return (
+    <a
+      href='/download/MoonTV.apk'
+      download='MoonTV.apk'
+      className='mt-6 flex w-full items-center justify-center gap-2 rounded-lg border border-green-600 py-3 text-base font-semibold text-green-700 hover:bg-green-50 dark:text-green-400 dark:hover:bg-green-900/20'
+      data-android-download
+    >
+      📱 下载 Android App
+    </a>
   );
 }
 

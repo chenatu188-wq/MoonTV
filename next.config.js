@@ -7,6 +7,20 @@ const nextConfig = {
   },
 
   reactStrictMode: false,
+
+  // APK 要回正确的类型，不然有些手机会存成未知档案、点了不会安装
+  async headers() {
+    return [
+      {
+        source: '/download/:file*.apk',
+        headers: [
+          { key: 'Content-Type', value: 'application/vnd.android.package-archive' },
+          { key: 'Content-Disposition', value: 'attachment; filename="MoonTV.apk"' },
+          { key: 'Cache-Control', value: 'no-cache' },
+        ],
+      },
+    ];
+  },
   swcMinify: true,
 
   // Uncoment to add domain whitelist
@@ -87,6 +101,8 @@ const withPWA = require('next-pwa')({
   register: true,
   skipWaiting: true,
   runtimeCaching,
+  // 安装档不用被 Service Worker 预先快取
+  publicExcludes: ['!noprecache/**/*', '!download/**/*'],
 });
 
 module.exports = withPWA(nextConfig);

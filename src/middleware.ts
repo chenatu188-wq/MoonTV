@@ -135,6 +135,8 @@ function shouldSkipAuth(pathname: string): boolean {
     '/icons/',
     '/logo.png',
     '/screenshot.png',
+    // Android App 安装档：还没装 App 的长辈没登入也要下载得到
+    '/download/',
   ];
 
   return skipPaths.some((path) => pathname.startsWith(path));
