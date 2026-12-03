@@ -20,6 +20,17 @@ describe('parseLivePage', () => {
     expect(parseLivePage(page + '"isLiveContent":true').live).toBe(false);
   });
 
+  it('没有 canonical 时从 videoDetails 取影片 ID', () => {
+    const html =
+      '"videoDetails":{"videoId":"XzugacEXwRs","title":"东森"' +
+      '"isLive":true';
+    expect(parseLivePage(html)).toEqual({
+      videoId: 'XzugacEXwRs',
+      title: '东森',
+      live: true,
+    });
+  });
+
   it('频道没在直播（页面不是影片）', () => {
     expect(parseLivePage('<html>channel page</html>')).toEqual({
       videoId: '',

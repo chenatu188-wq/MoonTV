@@ -48,10 +48,16 @@ export function parseLivePage(html: string): {
   title: string;
   live: boolean;
 } {
+  // 不同地区拿到的页面不一样（Railway 新加坡没有 canonical），三个地方哪个有用哪个
   const videoId =
     /<link rel="canonical" href="https:\/\/www\.youtube\.com\/watch\?v=([\w-]{11})"/.exec(
       html
-    )?.[1] ?? '';
+    )?.[1] ??
+    /"videoDetails":\{"videoId":"([\w-]{11})"/.exec(html)?.[1] ??
+    /<meta property="og:url" content="https:\/\/www\.youtube\.com\/watch\?v=([\w-]{11})"/.exec(
+      html
+    )?.[1] ??
+    '';
   const raw =
     /"videoDetails":\{"videoId":"[\w-]{11}","title":"((?:[^"\\]|\\.)*)"/.exec(
       html
