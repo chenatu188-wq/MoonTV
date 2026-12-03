@@ -31,6 +31,18 @@ describe('parseLivePage', () => {
     });
   });
 
+  it('「要登入」版本：从 currentVideoEndpoint 取，不会拿到推荐影片', () => {
+    const html =
+      '"videoId":"V1p33hqPrUk"' +
+      '"currentVideoEndpoint":{"clickTrackingParams":"x","commandMetadata":{"webCommandMetadata":{"url":"/watch?v=pCrix0jMxaI"}},"watchEndpoint":{"videoId":"pCrix0jMxaI"}}' +
+      '"playabilityStatus":{"status":"LOGIN_REQUIRED"}"isLive":true';
+    expect(parseLivePage(html)).toEqual({
+      videoId: 'pCrix0jMxaI',
+      title: '',
+      live: true,
+    });
+  });
+
   it('频道没在直播（页面不是影片）', () => {
     expect(parseLivePage('<html>channel page</html>')).toEqual({
       videoId: '',

@@ -15,6 +15,28 @@ const FRESH_MS = 5 * 60 * 1000;
 let cache: { list: NewsLive[]; at: number } | null = null;
 let inflight: Promise<NewsLive[]> | null = null;
 
+/** 「要登入」的页面没有标题，用 oEmbed 补（这个机房 IP 也查得到） */
+async function oembedTitle(videoId: string): Promise<string> {
+  try {
+    const watch = `https://www.youtube.com/watch?v=${videoId}`;
+    const r = await fetch(
+      `https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(
+        watch
+      )}`,
+      {
+        headers: YT_HEADERS,
+        cache: 'no-store',
+        signal: AbortSignal.timeout(10_000),
+      }
+    );
+    if (!r.ok) return '';
+    const d = (await r.json()) as { title?: string };
+    return d.title ?? '';
+  } catch {
+    return '';
+  }
+}
+
 /** 页面里有哪些线索，除错用 */
 function clues(html: string): string {
   const status =
@@ -41,7 +63,11 @@ async function probe(ch: (typeof NEWS_CHANNELS)[number]): Promise<NewsLive> {
     const html = await r.text();
     const found = parseLivePage(html);
     return found.videoId
-      ? { ...base, ...found }
+      ? {
+          ...base,
+          ...found,
+          title: found.title || (await oembedTitle(found.videoId)),
+        }
       : {
           ...base,
           why: `页面找不到影片（${html.length} 字，${
