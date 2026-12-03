@@ -61,11 +61,79 @@ export function cleanHtmlTags(text: string): string {
  * @param m3u8Url m3u8播放列表的URL
  * @returns Promise<{quality: string, loadSpeed: string, pingTime: number}> 视频质量等级和网络信息
  */
+function speedLabel(kbps: number): string {
+  return kbps >= 1024
+    ? `${(kbps / 1024).toFixed(1)} MB/s`
+    : `${kbps.toFixed(1)} KB/s`;
+}
+
+/** 依短边判断画质（直式短剧 1080x1920 也算 1080p） */
+export function qualityFromSize(w: number, h: number): string {
+  const short = Math.min(w, h);
+  if (!short) return '未知';
+  return short >= 2160
+    ? '4K'
+    : short >= 1440
+    ? '2K'
+    : short >= 1080
+    ? '1080p'
+    : short >= 720
+    ? '720p'
+    : short >= 480
+    ? '480p'
+    : 'SD';
+}
+
+/**
+ * iPhone 没有一般的 MediaSource，hls.js 在看不见的 video 上跑不起来，测速永远失败。
+ * 改成直接下载：清单算延迟、RESOLUTION 当画质、第一个片段算速度。
+ */
+async function probeByFetch(m3u8Url: string): Promise<{
+  quality: string;
+  loadSpeed: string;
+  pingTime: number;
+}> {
+  const get = (u: string) =>
+    fetch(u, { signal: AbortSignal.timeout(6000) }).then((r) => {
+      if (!r.ok) throw new Error(`http ${r.status}`);
+      return r;
+    });
+  const firstUri = (t: string) =>
+    t
+      .split('\n')
+      .map((l) => l.trim())
+      .find((l) => l && !l.startsWith('#')) ?? '';
+  const t0 = performance.now();
+  let text = await (await get(m3u8Url)).text();
+  const pingTime = Math.round(performance.now() - t0);
+  let base = m3u8Url;
+  let quality = '未知';
+  const res = /RESOLUTION=(\d+)x(\d+)/.exec(text);
+  if (res) quality = qualityFromSize(Number(res[1]), Number(res[2]));
+  if (text.includes('#EXT-X-STREAM-INF')) {
+    base = new URL(firstUri(text), m3u8Url).toString();
+    text = await (await get(base)).text();
+  }
+  const seg = firstUri(text);
+  if (!seg) throw new Error('empty playlist');
+  const s0 = performance.now();
+  const buf = await (await get(new URL(seg, base).toString())).arrayBuffer();
+  const sec = (performance.now() - s0) / 1000;
+  return {
+    quality,
+    loadSpeed: sec > 0 ? speedLabel(buf.byteLength / 1024 / sec) : '未知',
+    pingTime,
+  };
+}
+
 export async function getVideoResolutionFromM3u8(m3u8Url: string): Promise<{
   quality: string; // 如720p、1080p等
   loadSpeed: string; // 自动转换为KB/s或MB/s
   pingTime: number; // 网络延迟（毫秒）
 }> {
+  if (typeof window !== 'undefined' && !('MediaSource' in window)) {
+    return probeByFetch(m3u8Url);
+  }
   try {
     // 直接使用m3u8 URL作为视频源，避免CORS问题
     return new Promise((resolve, reject) => {
