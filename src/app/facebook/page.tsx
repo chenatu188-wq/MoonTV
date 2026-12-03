@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import {
   type PendingFbFollow,
@@ -9,8 +9,11 @@ import {
   MAX_FB_PAGES,
 } from '@/lib/fb-follows';
 import { nextFbVideo } from '@/lib/fb-next';
+import { useWatchMarks } from '@/lib/use-watch-marks';
+import { resumeFrom } from '@/lib/watch-marks';
 
 import PageLayout from '@/components/PageLayout';
+import WatchLaterStrip from '@/components/WatchLaterStrip';
 
 import type { FbData, FbVideo } from '@/app/api/facebook/route';
 
@@ -22,6 +25,9 @@ const PENDING_KEY = 'moontv_fb_pending';
 const AUTO_NEXT_KEY = 'moontv_fb_auto_next';
 // 音量跟静音记在本机，换下一支影片时套回去，不会又变回最大声
 const VOLUME_KEY = 'moontv_fb_volume';
+/** 播放纪录：播过就自动记下看到哪 */
+const HISTORY_KEY = 'moontv_fb_history';
+const HISTORY_SAVE_MS = 15_000;
 
 function restoreVolume(el: HTMLVideoElement) {
   try {
@@ -110,6 +116,51 @@ function FacebookClient() {
   const [error, setError] = useState('');
   const [filter, setFilter] = useState<string | null>(null);
   const [playing, setPlaying] = useState<FbVideo | null>(null);
+
+  // ── 播放纪录 ──
+  const {
+    marks: history,
+    mark: recordHistory,
+    unmark: forgetHistory,
+  } = useWatchMarks<FbVideo>(HISTORY_KEY);
+  const historyRef = useRef(history);
+  historyRef.current = history;
+  /** 目前播到第几秒（跟着哪一支影片） */
+  const posRef = useRef<{ id: string; t: number }>({ id: '', t: 0 });
+  const playingId = playing?.id ?? null;
+  /** 这支影片要从第几秒开始播（播放纪录里有就接着播） */
+  const startAt = useMemo(
+    () =>
+      resumeFrom(
+        historyRef.current.find((h) => h.id === playingId)?.seconds ?? 0
+      ),
+    [playingId]
+  );
+  const playingRef = useRef(playing);
+  playingRef.current = playing;
+  useEffect(() => {
+    if (!playingId) return;
+    posRef.current = { id: playingId, t: startAt };
+    const save = () => {
+      const v =
+        playingRef.current?.id === playingId ? playingRef.current : null;
+      const t = posRef.current.id === playingId ? posRef.current.t : 0;
+      // mp4 网址几天就过期，不存，重播时拿最新资料里的
+      if (v) recordHistory(playingId, { ...v, mp4: undefined }, t);
+    };
+    let last = playingRef.current;
+    save();
+    const timer = setInterval(() => {
+      last = playingRef.current?.id === playingId ? playingRef.current : last;
+      save();
+    }, HISTORY_SAVE_MS);
+    return () => {
+      clearInterval(timer);
+      // 这时 playingRef 已经换成下一支，用刚才记住的这支存最后进度
+      const t = posRef.current.id === playingId ? posRef.current.t : 0;
+      if (last) recordHistory(playingId, { ...last, mp4: undefined }, t);
+    };
+  }, [playingId, startAt, recordHistory]);
   /** 影片档播不了（网址过期之类）就退回 FB 嵌入播放器 */
   const [useEmbed, setUseEmbed] = useState(false);
   useEffect(() => setUseEmbed(false), [playing]);
@@ -348,6 +399,30 @@ function FacebookClient() {
           </div>
         )}
 
+        {/* 播放纪录：播过的自动记下看到哪，点了接着播 */}
+        <WatchLaterStrip
+          title='播放纪录'
+          hint='看过的会自动记住看到哪，点了接着播 · 只存在这台装置'
+          zeroBadge='刚开始'
+          items={history.map((h) => ({
+            id: h.id,
+            title: h.video.title || '（无标题）',
+            thumbnail:
+              data?.videos.find((v) => v.id === h.id)?.thumbnail ??
+              h.video.thumbnail,
+            note: h.video.name,
+            seconds: h.seconds,
+            href: h.video.href,
+          }))}
+          onPlay={(id) => {
+            // 用最新资料（mp4 直连网址会过期）；已经不在清单里就只能用嵌入播放器
+            const fresh = data?.videos.find((v) => v.id === id);
+            const v = fresh ?? history.find((x) => x.id === id)?.video;
+            if (v) setPlaying(v);
+          }}
+          onRemove={forgetHistory}
+        />
+
         {!data && !error && (
           <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'>
             {Array.from({ length: 8 }, (_, i) => (
@@ -479,7 +554,20 @@ function FacebookClient() {
                 autoPlay
                 playsInline
                 onError={() => setUseEmbed(true)}
-                onLoadedMetadata={(e) => restoreVolume(e.currentTarget)}
+                onLoadedMetadata={(e) => {
+                  const el = e.currentTarget;
+                  restoreVolume(el);
+                  // 播放纪录：接着上次看到的地方（快播完的就从头）
+                  if (
+                    startAt > 0 &&
+                    (!el.duration || startAt < el.duration - 10)
+                  )
+                    el.currentTime = startAt;
+                }}
+                onTimeUpdate={(e) => {
+                  const t = e.currentTarget.currentTime;
+                  if (playing && t > 0) posRef.current = { id: playing.id, t };
+                }}
                 onVolumeChange={(e) => saveVolume(e.currentTarget)}
                 onEnded={() => autoNext && upNext && setPlaying(upNext)}
                 className='max-h-[calc(100dvh-8rem)] w-full rounded-lg bg-black'
