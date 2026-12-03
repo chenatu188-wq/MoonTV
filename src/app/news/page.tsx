@@ -11,6 +11,18 @@ import {
 
 import PageLayout from '@/components/PageLayout';
 
+/** 预告的开播时间，例如「今天 23:00」「12/4 20:00」 */
+function startLabel(sec: number): string {
+  const d = new Date(sec * 1000);
+  const hm = `${String(d.getHours()).padStart(2, '0')}:${String(
+    d.getMinutes()
+  ).padStart(2, '0')}`;
+  const today = new Date();
+  return d.toDateString() === today.toDateString()
+    ? `今天 ${hm}`
+    : `${d.getMonth() + 1}/${d.getDate()} ${hm}`;
+}
+
 /** 上次看哪一台，下次打开直接播那台（每台装置各自记） */
 const LAST_KEY = 'moontv_news_last';
 
@@ -46,7 +58,11 @@ export default function NewsPage() {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    setActiveKey(readLast() || NEWS_CHANNELS[0].key);
+    // 记住的台可能已经拿掉（例如台视），就从第一台开始
+    const last = readLast();
+    setActiveKey(
+      NEWS_CHANNELS.some((c) => c.key === last) ? last : NEWS_CHANNELS[0].key
+    );
     let alive = true;
     const load = () =>
       fetch('/api/news', { cache: 'no-store' })
@@ -121,6 +137,61 @@ export default function NewsPage() {
     }
   };
 
+  const renderCard = (c: NewsLive) => {
+    const on = c.key === activeKey;
+    return (
+      <button
+        key={c.key}
+        onClick={() => choose(c.key)}
+        className={`overflow-hidden rounded-lg text-left ring-2 transition ${
+          on
+            ? 'ring-green-500'
+            : 'ring-transparent hover:ring-gray-300 dark:hover:ring-gray-600'
+        } bg-gray-100 dark:bg-gray-800`}
+        data-news-channel={c.key}
+      >
+        <div className='relative aspect-video bg-gray-300 dark:bg-gray-700'>
+          {c.videoId && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={`https://i.ytimg.com/vi/${c.videoId}/mqdefault.jpg`}
+              alt=''
+              loading='lazy'
+              className='h-full w-full object-cover'
+            />
+          )}
+          {blocked.has(newsEmbedUrl(c)) && (
+            <span className='absolute bottom-1.5 right-1.5 rounded bg-black/70 px-1.5 py-0.5 text-[10px] text-white'>
+              要到 YouTube 看
+            </span>
+          )}
+          {c.live && (
+            <span className='absolute left-1.5 top-1.5 rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-bold text-white'>
+              LIVE
+            </span>
+          )}
+          {!c.live && !!c.startsAt && (
+            <span className='absolute left-1.5 top-1.5 rounded bg-gray-900/80 px-1.5 py-0.5 text-[10px] font-bold text-white'>
+              {startLabel(c.startsAt)} 开播
+            </span>
+          )}
+        </div>
+        <div className='p-2'>
+          <div className='text-sm font-bold text-gray-900 dark:text-gray-100'>
+            {c.name}
+          </div>
+          <div className='mt-0.5 line-clamp-2 text-xs text-gray-500 dark:text-gray-400'>
+            {c.live || !ready
+              ? c.title
+              : `${
+                  c.startsAt ? `${startLabel(c.startsAt)} 开播` : '现在没有直播'
+                }${c.title ? `・${c.title}` : ''}`}
+          </div>
+        </div>
+      </button>
+    );
+  };
+
   return (
     <PageLayout activePath='/news'>
       <div className='px-4 py-4 sm:px-10 sm:py-8'>
@@ -129,7 +200,7 @@ export default function NewsPage() {
             新闻台
           </h1>
           <p className='mt-1 text-sm text-gray-500 dark:text-gray-400'>
-            台湾各家电视台的 YouTube 官方 24 小时直播，点台名就换台
+            台湾各家电视台和政论节目的 YouTube 官方直播，点一下就换台
           </p>
         </div>
 
@@ -175,57 +246,40 @@ export default function NewsPage() {
           {active && (
             <p className='mt-2 line-clamp-2 text-sm text-gray-700 dark:text-gray-300'>
               <span className='font-bold'>{active.name}</span>
+              {!active.live && ready && (
+                <span className='ml-1 text-amber-600 dark:text-amber-400'>
+                  {active.startsAt
+                    ? `（${startLabel(active.startsAt)} 开播）`
+                    : '（现在没有直播）'}
+                </span>
+              )}
               {active.title && ` · ${active.title}`}
             </p>
           )}
 
-          <div className='mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4'>
-            {channels.map((c) => {
-              const on = c.key === activeKey;
-              return (
-                <button
-                  key={c.key}
-                  onClick={() => choose(c.key)}
-                  className={`overflow-hidden rounded-lg text-left ring-2 transition ${
-                    on
-                      ? 'ring-green-500'
-                      : 'ring-transparent hover:ring-gray-300 dark:hover:ring-gray-600'
-                  } bg-gray-100 dark:bg-gray-800`}
-                  data-news-channel={c.key}
-                >
-                  <div className='relative aspect-video bg-gray-300 dark:bg-gray-700'>
-                    {c.videoId && (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={`https://i.ytimg.com/vi/${c.videoId}/mqdefault.jpg`}
-                        alt=''
-                        loading='lazy'
-                        className='h-full w-full object-cover'
-                      />
-                    )}
-                    {blocked.has(newsEmbedUrl(c)) && (
-                      <span className='absolute bottom-1.5 right-1.5 rounded bg-black/70 px-1.5 py-0.5 text-[10px] text-white'>
-                        要到 YouTube 看
-                      </span>
-                    )}
-                    {c.live && (
-                      <span className='absolute left-1.5 top-1.5 rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-bold text-white'>
-                        LIVE
-                      </span>
-                    )}
-                  </div>
-                  <div className='p-2'>
-                    <div className='text-sm font-bold text-gray-900 dark:text-gray-100'>
-                      {c.name}
-                    </div>
-                    <div className='mt-0.5 line-clamp-2 text-xs text-gray-500 dark:text-gray-400'>
-                      {c.title || (c.videoId ? '' : '点了直接看直播')}
-                    </div>
-                  </div>
-                </button>
+          {(
+            [
+              ['news', '新闻台'],
+              ['talk', '政论节目'],
+            ] as const
+          ).map(([group, label]) => {
+            // 政论节目多半只在播出时段才有直播：正在播的排前面
+            const list = channels
+              .filter((c) => c.group === group)
+              .sort((a, b) =>
+                group === 'talk' ? Number(b.live) - Number(a.live) : 0
               );
-            })}
-          </div>
+            return (
+              <section key={group} className='mt-6'>
+                <h2 className='mb-3 text-lg font-bold text-gray-800 dark:text-gray-200'>
+                  {label}
+                </h2>
+                <div className='grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4'>
+                  {list.map(renderCard)}
+                </div>
+              </section>
+            );
+          })}
         </div>
       </div>
     </PageLayout>

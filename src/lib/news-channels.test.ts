@@ -10,6 +10,7 @@ describe('parseLivePage', () => {
       videoId: 'pCrix0jMxaI',
       title: '🔴LIVE "整点"新闻',
       live: true,
+      startsAt: 0,
     });
   });
 
@@ -28,6 +29,7 @@ describe('parseLivePage', () => {
       videoId: 'XzugacEXwRs',
       title: '东森',
       live: true,
+      startsAt: 0,
     });
   });
 
@@ -40,6 +42,18 @@ describe('parseLivePage', () => {
       videoId: 'pCrix0jMxaI',
       title: '',
       live: true,
+      startsAt: 0,
+    });
+  });
+
+  it('还没开播的预告不算直播，带开播时间', () => {
+    const html =
+      '"videoDetails":{"videoId":"iKiP4e0XG48","title":"57"' +
+      '"isLive":true"isUpcoming":true"scheduledStartTime":"1796310000"';
+    expect(parseLivePage(html)).toMatchObject({
+      videoId: 'iKiP4e0XG48',
+      live: false,
+      startsAt: 1796310000,
     });
   });
 
@@ -48,6 +62,7 @@ describe('parseLivePage', () => {
       videoId: '',
       title: '',
       live: false,
+      startsAt: 0,
     });
   });
 });
