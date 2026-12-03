@@ -18,6 +18,10 @@ export function ensureVideoSource(video: HTMLVideoElement | null, url: string) {
     }
   }
 
+  // hls.js 在 iPhone 用的是 ManagedMediaSource，它规定 disableRemotePlayback
+  // 必须是 true（hls.js 自己会设），改回 false 就永远不给资料 → 一直转圈圈。
+  // 所以只有原生播放（没有 hls.js）才打开 AirPlay。
+  if ((video as HlsManagedVideo).hls) return;
   video.disableRemotePlayback = false;
   if (video.hasAttribute('disableRemotePlayback')) {
     video.removeAttribute('disableRemotePlayback');
