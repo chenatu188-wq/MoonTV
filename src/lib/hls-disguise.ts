@@ -81,23 +81,33 @@ export function fixPlaylist(
 
 export type IosPlayMode = 'native' | 'fix' | 'hlsjs';
 
-/** 抓清单（多画质就再抓第一个画质）决定 iPhone 怎么播；抓不到就照原本走原生 */
-export async function iosPlayMode(url: string): Promise<IosPlayMode> {
+/**
+ * 抓清单（多画质就再抓第一个画质）决定 iPhone 先怎么播；抓不到就先走原生
+ * （原生报错时播放页还会再退到修过的清单、再退到 hls.js）。why 是给诊断回报看的。
+ */
+export async function iosPlayMode(
+  url: string
+): Promise<{ mode: IosPlayMode; why: string }> {
+  let step = 'master';
   try {
     const get = async (u: string) => {
       const r = await fetch(u, { signal: AbortSignal.timeout(8000) });
-      return r.ok ? r.text() : '';
+      if (!r.ok) throw new Error(`http ${r.status}`);
+      return r.text();
     };
     let text = await get(url);
     if (text.includes('#EXT-X-STREAM-INF')) {
       const variant = firstUri(text);
-      if (!variant) return 'native';
+      if (!variant) return { mode: 'native', why: 'no-variant' };
+      step = 'variant';
       text = await get(new URL(variant, url).toString());
     }
-    if (hasDisguisedSegments(text)) return 'hlsjs';
-    if (neededTargetDuration(text)) return 'fix';
-    return 'native';
-  } catch {
-    return 'native';
+    const info = `len=${text.length} need=${neededTargetDuration(text)}`;
+    if (hasDisguisedSegments(text)) return { mode: 'hlsjs', why: info };
+    if (neededTargetDuration(text)) return { mode: 'fix', why: info };
+    return { mode: 'native', why: info };
+  } catch (e) {
+    const msg = e instanceof Error ? `${e.name}:${e.message}` : 'error';
+    return { mode: 'native', why: `${step} ${msg}`.slice(0, 120) };
   }
 }
