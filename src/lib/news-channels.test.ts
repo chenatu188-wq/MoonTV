@@ -1,0 +1,43 @@
+import { newsEmbedUrl, parseLivePage } from './news-channels';
+
+describe('parseLivePage', () => {
+  it('取出直播中的影片与标题', () => {
+    const html =
+      '<link rel="canonical" href="https://www.youtube.com/watch?v=pCrix0jMxaI">' +
+      '"videoDetails":{"videoId":"pCrix0jMxaI","title":"🔴LIVE \\"整点\\"新闻"' +
+      '"isLiveNow":true';
+    expect(parseLivePage(html)).toEqual({
+      videoId: 'pCrix0jMxaI',
+      title: '🔴LIVE "整点"新闻',
+      live: true,
+    });
+  });
+
+  it('只有 isLive 也算直播；isLiveContent 不算', () => {
+    const page =
+      '<link rel="canonical" href="https://www.youtube.com/watch?v=pCrix0jMxaI">';
+    expect(parseLivePage(page + '"isLive":true').live).toBe(true);
+    expect(parseLivePage(page + '"isLiveContent":true').live).toBe(false);
+  });
+
+  it('频道没在直播（页面不是影片）', () => {
+    expect(parseLivePage('<html>channel page</html>')).toEqual({
+      videoId: '',
+      title: '',
+      live: false,
+    });
+  });
+});
+
+describe('newsEmbedUrl', () => {
+  it('有影片 ID 就播那支', () => {
+    expect(
+      newsEmbedUrl({ videoId: 'pCrix0jMxaI', channelId: 'UCx' })
+    ).toContain('/embed/pCrix0jMxaI?');
+  });
+  it('没有就用频道直播', () => {
+    expect(newsEmbedUrl({ videoId: '', channelId: 'UCabc' })).toContain(
+      '/embed/live_stream?channel=UCabc&'
+    );
+  });
+});

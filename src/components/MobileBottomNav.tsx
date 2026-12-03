@@ -10,6 +10,7 @@ import {
   Headphones,
   Home,
   Music2,
+  Newspaper,
   PersonStanding,
   Search,
   Sparkles,
@@ -38,6 +39,7 @@ const MobileBottomNav = ({ activePath }: MobileBottomNavProps) => {
   const navItems = [
     { icon: Home, label: '首页', href: '/' },
     { icon: Search, label: '搜索', href: '/search' },
+    { icon: Newspaper, label: '新闻台', href: '/news' },
     { icon: Wand2, label: 'AI 漫剧', href: '/ai-manju' },
     { icon: Music2, label: 'TikTok', href: '/tiktok-manju' },
     { icon: Facebook, label: 'FB', href: '/facebook' },
