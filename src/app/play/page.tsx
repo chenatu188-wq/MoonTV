@@ -27,6 +27,7 @@ import {
 } from '@/lib/db.client';
 import { SearchResult } from '@/lib/types';
 import { getVideoResolutionFromM3u8, processImageUrl } from '@/lib/utils';
+import { playlistHasDisguisedSegments } from '@/lib/hls-disguise';
 import { ensureVideoSource } from '@/lib/video-source';
 
 import EpisodeSelector from '@/components/EpisodeSelector';
@@ -1425,19 +1426,7 @@ function PlayPageClient() {
             // true，但那条路在 iPhone 上不稳；只要没有一般的 MediaSource 就走原生。
             const onlyManagedMse =
               typeof window !== 'undefined' && !('MediaSource' in window);
-            if (
-              !Hls ||
-              !Hls.isSupported() ||
-              (canNativeHls && onlyManagedMse)
-            ) {
-              if (!canNativeHls) {
-                console.error('[hls] 無 MSE 也無原生 HLS，此瀏覽器播不了');
-                setFatalError(
-                  '此瀏覽器不支援 HLS 播放，請改用 Safari 或 Chrome'
-                );
-                return;
-              }
-              console.warn('[hls] 無 MSE，改用原生 HLS 播放');
+            const startNative = () => {
               // crossOrigin='anonymous' 會讓原生播放以 CORS 模式請求分片，
               // 多數片源 CDN 不回 ACAO 標頭，留著就直接播不出來。
               video.removeAttribute('crossorigin');
@@ -1478,163 +1467,190 @@ function PlayPageClient() {
               video.addEventListener('loadedmetadata', cancelNativeWatchdog, {
                 once: true,
               });
+            };
+
+            const startHlsJs = () => {
+              const hls = new Hls({
+                debug: false, // 关闭日志
+                enableWorker: true, // WebWorker 解码，降低主线程压力
+                lowLatencyMode: false, // 對跨境慢連線改用一般模式（LL-HLS 對慢源反而會更頓）
+
+                /* 缓冲/内存相关 */
+                maxBufferLength: 30, // 前向缓冲最大 30s，过大容易导致高延迟
+                backBufferLength: 30, // 仅保留 30s 已播放内容，避免内存占用
+                maxBufferSize: 60 * 1000 * 1000, // 约 60MB，超出后触发清理
+
+                /* 自定义loader */
+                loader: blockAdEnabledRef.current
+                  ? CustomHlsJsLoader
+                  : Hls.DefaultConfig.loader,
+              });
+
+              hls.loadSource(url);
+              hls.attachMedia(video);
+              video.hls = hls;
+
+              ensureVideoSource(video, url);
+
+              // 載入逾時偵測：5 秒內 video 沒有 timeupdate / playing 事件 → 視為卡死、自動跳下一源
+              // 這個案例（黑屏轉圈不動）HLS 不會丟 fatal error，所以要靠 watchdog
+              if (stallTimerRef.current) clearTimeout(stallTimerRef.current);
+              stallTimerRef.current = setTimeout(() => {
+                const v = video as HTMLVideoElement;
+                // paused 守衛同原生路徑：行動裝置擋 autoplay 時 currentTime=0
+                // 是「還沒按播放」不是卡死（Android Chrome 走這條）
+                if (v.readyState < 2 || (v.currentTime === 0 && !v.paused)) {
+                  console.warn('[stallWatchdog] 5 秒沒進度，視為卡死');
+                  try {
+                    hls.destroy();
+                  } catch {
+                    // ignore
+                  }
+                  if (!tryNextAvailableSource('STALL_TIMEOUT')) {
+                    setFatalError('所有來源都連線超時，請稍後再試');
+                  }
+                }
+              }, 5000);
+
+              const cancelStallWatchdog = () => {
+                if (stallTimerRef.current) {
+                  clearTimeout(stallTimerRef.current);
+                  stallTimerRef.current = null;
+                }
+              };
+              video.addEventListener('playing', cancelStallWatchdog, {
+                once: true,
+              });
+              video.addEventListener('timeupdate', cancelStallWatchdog, {
+                once: true,
+              });
+              // 播放開始 = 此源可用，記錄健康度 + 清掉換源進度
+              video.addEventListener(
+                'playing',
+                () => {
+                  if (currentSourceRef.current) {
+                    recordSourceHealth(currentSourceRef.current, true);
+                  }
+                  setFallbackProgress(null);
+                },
+                { once: true }
+              );
+
+              // 解析到 manifest 后注入画质切换菜单 + 偵測編碼是否瀏覽器支援
+              hls.on(Hls.Events.MANIFEST_PARSED, function () {
+                try {
+                  const levels = hls.levels || [];
+
+                  // 預檢編碼：HEVC / H.265 不是所有瀏覽器都支援，瀏覽器不支援就直接跳下一源
+                  const firstLevel = levels[0];
+                  const codecs =
+                    (firstLevel?.attrs as any)?.CODECS ||
+                    (firstLevel as any)?.codecs ||
+                    '';
+                  const isHevc = /hev1|hvc1/i.test(codecs);
+                  if (isHevc && typeof MediaSource !== 'undefined') {
+                    const mime = `video/mp4; codecs="${codecs}"`;
+                    if (!MediaSource.isTypeSupported(mime)) {
+                      console.warn(
+                        `[codec] 此瀏覽器不支援 HEVC (${codecs})，自動跳下一源`
+                      );
+                      hls.destroy();
+                      if (!tryNextAvailableSource('HEVC_UNSUPPORTED')) {
+                        setFatalError(
+                          '影片是 H.265 編碼但瀏覽器不支援。請改用 Safari 或 Edge，或等下次更新'
+                        );
+                      }
+                      return;
+                    }
+                  }
+
+                  if (!artPlayerRef.current || levels.length <= 1) return;
+                  const selector = [
+                    { html: '自动', default: true, value: -1 },
+                    ...levels.map((lvl: any, idx: number) => ({
+                      html: lvl.height ? `${lvl.height}p` : `码率 ${idx + 1}`,
+                      value: idx,
+                    })),
+                  ];
+                  artPlayerRef.current.setting.add({
+                    html: '画质',
+                    tooltip: '自动',
+                    selector,
+                    onSelect: function (item: any) {
+                      hls.currentLevel = item.value;
+                      return item.html;
+                    },
+                  });
+                } catch (e) {
+                  console.warn('添加画质菜单失败:', e);
+                }
+              });
+
+              // 自动恢复失败次数，避免死循环
+              let networkRetries = 0;
+              let mediaRetries = 0;
+              hls.on(Hls.Events.ERROR, function (event: any, data: any) {
+                console.error('HLS Error:', event, data);
+                if (!data.fatal) return;
+                switch (data.type) {
+                  case Hls.ErrorTypes.NETWORK_ERROR:
+                    if (networkRetries++ < 3) {
+                      console.log(`网络错误，自动恢复 (${networkRetries}/3)`);
+                      hls.startLoad();
+                    } else {
+                      hls.destroy();
+                      if (!tryNextAvailableSource('NETWORK_ERROR')) {
+                        setFatalError('所有來源都連線失敗，請稍後再試');
+                      }
+                    }
+                    break;
+                  case Hls.ErrorTypes.MEDIA_ERROR:
+                    if (mediaRetries++ < 2) {
+                      console.log(`媒体错误，自动恢复 (${mediaRetries}/2)`);
+                      hls.recoverMediaError();
+                    } else {
+                      hls.destroy();
+                      if (!tryNextAvailableSource('MEDIA_ERROR')) {
+                        setFatalError(
+                          '所有來源解碼都失敗，可能是影片編碼瀏覽器不支援（如 H.265）'
+                        );
+                      }
+                    }
+                    break;
+                  default:
+                    hls.destroy();
+                    if (!tryNextAvailableSource('OTHER_ERROR')) {
+                      setFatalError('所有來源播放都失敗，請稍後再試');
+                    }
+                    break;
+                }
+              });
+            };
+
+            // 记下这次要播的网址：iPhone 要先查清单（非同步），查完若已换集就不播
+            video.dataset.hlsUrl = url;
+            if (!Hls || !Hls.isSupported()) {
+              if (!canNativeHls) {
+                console.error('[hls] 無 MSE 也無原生 HLS，此瀏覽器播不了');
+                setFatalError(
+                  '此瀏覽器不支援 HLS 播放，請改用 Safari 或 Chrome'
+                );
+                return;
+              }
+              console.warn('[hls] 無 MSE，改用原生 HLS 播放');
+              startNative();
               return;
             }
-            const hls = new Hls({
-              debug: false, // 关闭日志
-              enableWorker: true, // WebWorker 解码，降低主线程压力
-              lowLatencyMode: false, // 對跨境慢連線改用一般模式（LL-HLS 對慢源反而會更頓）
-
-              /* 缓冲/内存相关 */
-              maxBufferLength: 30, // 前向缓冲最大 30s，过大容易导致高延迟
-              backBufferLength: 30, // 仅保留 30s 已播放内容，避免内存占用
-              maxBufferSize: 60 * 1000 * 1000, // 约 60MB，超出后触发清理
-
-              /* 自定义loader */
-              loader: blockAdEnabledRef.current
-                ? CustomHlsJsLoader
-                : Hls.DefaultConfig.loader,
-            });
-
-            hls.loadSource(url);
-            hls.attachMedia(video);
-            video.hls = hls;
-
-            ensureVideoSource(video, url);
-
-            // 載入逾時偵測：5 秒內 video 沒有 timeupdate / playing 事件 → 視為卡死、自動跳下一源
-            // 這個案例（黑屏轉圈不動）HLS 不會丟 fatal error，所以要靠 watchdog
-            if (stallTimerRef.current) clearTimeout(stallTimerRef.current);
-            stallTimerRef.current = setTimeout(() => {
-              const v = video as HTMLVideoElement;
-              // paused 守衛同原生路徑：行動裝置擋 autoplay 時 currentTime=0
-              // 是「還沒按播放」不是卡死（Android Chrome 走這條）
-              if (v.readyState < 2 || (v.currentTime === 0 && !v.paused)) {
-                console.warn('[stallWatchdog] 5 秒沒進度，視為卡死');
-                try {
-                  hls.destroy();
-                } catch {
-                  // ignore
-                }
-                if (!tryNextAvailableSource('STALL_TIMEOUT')) {
-                  setFatalError('所有來源都連線超時，請稍後再試');
-                }
-              }
-            }, 5000);
-
-            const cancelStallWatchdog = () => {
-              if (stallTimerRef.current) {
-                clearTimeout(stallTimerRef.current);
-                stallTimerRef.current = null;
-              }
-            };
-            video.addEventListener('playing', cancelStallWatchdog, {
-              once: true,
-            });
-            video.addEventListener('timeupdate', cancelStallWatchdog, {
-              once: true,
-            });
-            // 播放開始 = 此源可用，記錄健康度 + 清掉換源進度
-            video.addEventListener(
-              'playing',
-              () => {
-                if (currentSourceRef.current) {
-                  recordSourceHealth(currentSourceRef.current, true);
-                }
-                setFallbackProgress(null);
-              },
-              { once: true }
-            );
-
-            // 解析到 manifest 后注入画质切换菜单 + 偵測編碼是否瀏覽器支援
-            hls.on(Hls.Events.MANIFEST_PARSED, function () {
-              try {
-                const levels = hls.levels || [];
-
-                // 預檢編碼：HEVC / H.265 不是所有瀏覽器都支援，瀏覽器不支援就直接跳下一源
-                const firstLevel = levels[0];
-                const codecs =
-                  (firstLevel?.attrs as any)?.CODECS ||
-                  (firstLevel as any)?.codecs ||
-                  '';
-                const isHevc = /hev1|hvc1/i.test(codecs);
-                if (isHevc && typeof MediaSource !== 'undefined') {
-                  const mime = `video/mp4; codecs="${codecs}"`;
-                  if (!MediaSource.isTypeSupported(mime)) {
-                    console.warn(
-                      `[codec] 此瀏覽器不支援 HEVC (${codecs})，自動跳下一源`
-                    );
-                    hls.destroy();
-                    if (!tryNextAvailableSource('HEVC_UNSUPPORTED')) {
-                      setFatalError(
-                        '影片是 H.265 編碼但瀏覽器不支援。請改用 Safari 或 Edge，或等下次更新'
-                      );
-                    }
-                    return;
-                  }
-                }
-
-                if (!artPlayerRef.current || levels.length <= 1) return;
-                const selector = [
-                  { html: '自动', default: true, value: -1 },
-                  ...levels.map((lvl: any, idx: number) => ({
-                    html: lvl.height ? `${lvl.height}p` : `码率 ${idx + 1}`,
-                    value: idx,
-                  })),
-                ];
-                artPlayerRef.current.setting.add({
-                  html: '画质',
-                  tooltip: '自动',
-                  selector,
-                  onSelect: function (item: any) {
-                    hls.currentLevel = item.value;
-                    return item.html;
-                  },
-                });
-              } catch (e) {
-                console.warn('添加画质菜单失败:', e);
-              }
-            });
-
-            // 自动恢复失败次数，避免死循环
-            let networkRetries = 0;
-            let mediaRetries = 0;
-            hls.on(Hls.Events.ERROR, function (event: any, data: any) {
-              console.error('HLS Error:', event, data);
-              if (!data.fatal) return;
-              switch (data.type) {
-                case Hls.ErrorTypes.NETWORK_ERROR:
-                  if (networkRetries++ < 3) {
-                    console.log(`网络错误，自动恢复 (${networkRetries}/3)`);
-                    hls.startLoad();
-                  } else {
-                    hls.destroy();
-                    if (!tryNextAvailableSource('NETWORK_ERROR')) {
-                      setFatalError('所有來源都連線失敗，請稍後再試');
-                    }
-                  }
-                  break;
-                case Hls.ErrorTypes.MEDIA_ERROR:
-                  if (mediaRetries++ < 2) {
-                    console.log(`媒体错误，自动恢复 (${mediaRetries}/2)`);
-                    hls.recoverMediaError();
-                  } else {
-                    hls.destroy();
-                    if (!tryNextAvailableSource('MEDIA_ERROR')) {
-                      setFatalError(
-                        '所有來源解碼都失敗，可能是影片編碼瀏覽器不支援（如 H.265）'
-                      );
-                    }
-                  }
-                  break;
-                default:
-                  hls.destroy();
-                  if (!tryNextAvailableSource('OTHER_ERROR')) {
-                    setFatalError('所有來源播放都失敗，請稍後再試');
-                  }
-                  break;
-              }
-            });
+            if (canNativeHls && onlyManagedMse) {
+              // iPhone 平常用内建播放器；片段伪装成图片的片源内建播不了，改用 hls.js
+              playlistHasDisguisedSegments(url).then((disguised) => {
+                if (video.dataset.hlsUrl !== url) return;
+                if (disguised) startHlsJs();
+                else startNative();
+              });
+              return;
+            }
+            startHlsJs();
           },
         },
         icons: {
