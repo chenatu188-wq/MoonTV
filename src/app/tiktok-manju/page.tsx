@@ -309,17 +309,51 @@ function TiktokManjuClient() {
   );
   const marksRef = useRef(marks);
   marksRef.current = marks;
+  // 播放纪录：播过就自动记下看到哪，不用按标记
+  const {
+    marks: history,
+    mark: recordHistory,
+    unmark: forgetHistory,
+  } = useWatchMarks<TiktokManjuVideo>('moontv_tiktok_manju_history');
+  const historyRef = useRef(history);
+  historyRef.current = history;
   const playerRef = useRef<HTMLIFrameElement>(null);
   const playingId = playing?.id ?? null;
   // 只在换影片时决定从哪里开始播：播到一半按标记不能让播放器重新载入
-  const startAt = useMemo(
-    () =>
-      resumeFrom(
-        marksRef.current.find((m) => m.id === playingId)?.seconds ?? 0
-      ),
-    [playingId]
-  );
+  // 标记和播放纪录都有的话，用比较新的那笔
+  const startAt = useMemo(() => {
+    const found = [...marksRef.current, ...historyRef.current]
+      .filter((m) => m.id === playingId)
+      .sort((a, b) => b.at - a.at)[0];
+    return resumeFrom(found?.seconds ?? 0);
+  }, [playingId]);
   const position = usePlayerSeconds('tiktok', playerRef, playingId, startAt);
+
+  // 播放纪录：一开始播就记一笔，之后每 15 秒更新进度，换片或关掉时再记一次
+  const playingRef = useRef(playing);
+  playingRef.current = playing;
+  const saveHistory = useCallback(
+    (v: TiktokManjuVideo | null) => {
+      if (v?.id) recordHistory(v.id, v, Math.max(position.current, 0));
+    },
+    [recordHistory, position]
+  );
+  useEffect(() => {
+    if (!playingId) return;
+    const latest = () =>
+      playingRef.current?.id === playingId ? playingRef.current : null;
+    let last = latest();
+    saveHistory(last);
+    const timer = setInterval(() => {
+      last = latest() ?? last;
+      saveHistory(last);
+    }, 15_000);
+    return () => {
+      clearInterval(timer);
+      // 这时 playingRef 已经是下一支，用刚才记住的这支存最后进度
+      saveHistory(latest() ?? last);
+    };
+  }, [playingId, saveHistory]);
   const playingMarked = marks.some((m) => m.id === playingId);
   const saveMark = useCallback(
     (v: TiktokManjuVideo) => mark(v.id, v, position.current),
@@ -402,6 +436,30 @@ function TiktokManjuClient() {
             {data && ` · 资料更新于 ${timeAgo(data.updated)}`}
           </p>
         </div>
+
+        {/* 播放纪录：播过的自动记下看到哪，点了接着播 */}
+        <WatchLaterStrip
+          portrait
+          title='播放纪录'
+          hint='看过的会自动记住看到哪，点了接着播 · 只存在这台装置'
+          zeroBadge='刚开始'
+          items={history.map((m) => ({
+            id: m.id,
+            title: m.video.title,
+            // 缩图网址约两天半过期，资料里还有这支就用新的
+            thumbnail:
+              data?.videos.find((v) => v.id === m.id)?.thumbnail ??
+              m.video.thumbnail,
+            note: m.video.name,
+            seconds: m.seconds,
+            href: tiktokHref(m.video),
+          }))}
+          onPlay={(id) => {
+            const m = history.find((x) => x.id === id);
+            if (m) setPlaying(m.video);
+          }}
+          onRemove={forgetHistory}
+        />
 
         {/* 继续观看：在播放器按了标记的影片 */}
         <WatchLaterStrip
