@@ -82,7 +82,7 @@ export function fixPlaylist(
 export type IosPlayMode = 'native' | 'fix' | 'hlsjs';
 
 /**
- * 抓清单（多画质就再抓第一个画质）决定 iPhone 先怎么播；抓不到就先走原生
+ * 抓清单（多画质就再抓第一个画质）决定 iPhone 先怎么播；抓不到就改用伺服器代抓的清单
  * （原生报错时播放页还会再退到修过的清单、再退到 hls.js）。why 是给诊断回报看的。
  */
 export async function iosPlayMode(
@@ -108,6 +108,8 @@ export async function iosPlayMode(
     return { mode: 'native', why: info };
   } catch (e) {
     const msg = e instanceof Error ? `${e.name}:${e.message}` : 'error';
-    return { mode: 'native', why: `${step} ${msg}`.slice(0, 120) };
+    // iPhone 自己连不到片源的清单（网路挡了网域等），改由伺服器代抓清单；
+    // 片段常放在别的网域，多半还连得到
+    return { mode: 'fix', why: `${step} ${msg}`.slice(0, 120) };
   }
 }

@@ -116,7 +116,8 @@ export function diagStart(video: HTMLVideoElement, url: string) {
   cur = d;
   const onEvent = (e: Event) => {
     diagMark(`v:${e.type} rs=${video.readyState}`);
-    if (e.type === 'error') send('video-error');
+    // 出错先别送：播放页会自动换方式重试，等 20 秒看最后结果
+    if (e.type === 'error') diagMark(`v:error code=${video.error?.code}`);
   };
   const onTime = () => {
     if (video.currentTime > 0.5) diagStop();

@@ -1184,8 +1184,8 @@ function PlayPageClient() {
               video.load();
             };
 
-            const startHlsJs = () => {
-              diagMark('path:hlsjs');
+            const startHlsJs = (src = url) => {
+              diagMark(src === url ? 'path:hlsjs' : 'path:hlsjs-fixed');
               const hls = new Hls({
                 debug: false, // 关闭日志
                 enableWorker: true, // WebWorker 解码，降低主线程压力
@@ -1202,7 +1202,7 @@ function PlayPageClient() {
                   : Hls.DefaultConfig.loader,
               });
 
-              hls.loadSource(url);
+              hls.loadSource(src);
               hls.attachMedia(video);
               video.hls = hls;
               // 诊断：hls.js 前几个阶段有没有走到
@@ -1271,7 +1271,8 @@ function PlayPageClient() {
               const tryHlsJs = () => {
                 nativeTry++;
                 video.removeAttribute('src');
-                startHlsJs();
+                // 用伺服器代抓的清单：iPhone 可能连不到片源的清单网域
+                startHlsJs(fixedUrl);
               };
               const tryFixed = () => startNative(fixedUrl, tryHlsJs);
               iosPlayMode(url).then(({ mode, why }) => {
