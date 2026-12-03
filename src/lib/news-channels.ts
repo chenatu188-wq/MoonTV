@@ -50,16 +50,23 @@ export function parseLivePage(html: string): {
   title: string;
   live: boolean;
 } {
-  // 不同地区拿到的页面不一样（Railway 新加坡没有 canonical），三个地方哪个有用哪个
-  const videoId =
-    /<link rel="canonical" href="https:\/\/www\.youtube\.com\/watch\?v=([\w-]{11})"/.exec(
-      html
-    )?.[1] ??
-    /"videoDetails":\{"videoId":"([\w-]{11})"/.exec(html)?.[1] ??
-    /<meta property="og:url" content="https:\/\/www\.youtube\.com\/watch\?v=([\w-]{11})"/.exec(
-      html
-    )?.[1] ??
-    '';
+  // 不同地区拿到的页面不一样：Railway 机房 IP 会拿到「要登入」的版本，
+  // 没有 canonical 也没有 videoDetails，只剩 currentVideoEndpoint 等几个地方有影片 ID
+  const patterns = [
+    /<link rel="canonical" href="https:\/\/www\.youtube\.com\/watch\?v=([\w-]{11})"/,
+    /"videoDetails":\{"videoId":"([\w-]{11})"/,
+    /"currentVideoEndpoint":\{.{0,400}?"videoId":"([\w-]{11})"/,
+    /"liveStreamabilityRenderer":\{"videoId":"([\w-]{11})"/,
+    /oembed\?format=json&amp;url=https%3A%2F%2Fwww\.youtube\.com%2Fwatch%3Fv%3D([\w-]{11})/,
+  ];
+  let videoId = '';
+  for (const re of patterns) {
+    const m = re.exec(html);
+    if (m) {
+      videoId = m[1];
+      break;
+    }
+  }
   const raw =
     /"videoDetails":\{"videoId":"[\w-]{11}","title":"((?:[^"\\]|\\.)*)"/.exec(
       html
