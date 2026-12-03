@@ -23,13 +23,22 @@ async function probe(ch: (typeof NEWS_CHANNELS)[number]): Promise<NewsLive> {
       {
         headers: { ...YT_HEADERS, Accept: 'text/html,*/*;q=0.8' },
         cache: 'no-store',
-        signal: AbortSignal.timeout(15_000),
+        signal: AbortSignal.timeout(20_000),
       }
     );
-    if (!r.ok) return base;
-    return { ...base, ...parseLivePage(await r.text()) };
-  } catch {
-    return base;
+    if (!r.ok) return { ...base, why: `http ${r.status}` };
+    const html = await r.text();
+    const found = parseLivePage(html);
+    return found.videoId
+      ? { ...base, ...found }
+      : {
+          ...base,
+          why: `页面找不到影片（${html.length} 字，${
+            new URL(r.url).pathname
+          }）`,
+        };
+  } catch (e) {
+    return { ...base, why: e instanceof Error ? e.name : 'error' };
   }
 }
 

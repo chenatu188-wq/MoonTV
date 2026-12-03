@@ -32,6 +32,8 @@ export interface NewsLive {
   videoId: string;
   title: string;
   live: boolean;
+  /** 查不到影片时的原因（http 状态、逾时、页面里找不到），除错用 */
+  why?: string;
 }
 
 function unescapeJson(s: string): string {
