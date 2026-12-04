@@ -869,13 +869,7 @@ export const AI_MANJU_SOURCES: AiManjuSource[] = [
     group: 'hongguo',
     id: 'UCG6hzJFIZFpc7bJ36OfS6kg',
   },
-  {
-    key: 'UCtvPSJoFDJTg1TncA12Dzfg',
-    name: '奶茶短劇',
-    type: 'channel',
-    group: 'hongguo',
-    id: 'UCtvPSJoFDJTg1TncA12Dzfg',
-  },
+  // 奶茶短劇（UCtvPSJoFDJTg1TncA12Dzfg）2026-12-04 拿掉：频道因版权检举被 YouTube 终止
   {
     key: 'UC3xQ7uPZc5qJLUWMe0JXDXA',
     name: '尼尼剧场',
