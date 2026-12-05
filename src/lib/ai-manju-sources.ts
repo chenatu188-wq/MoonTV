@@ -1782,6 +1782,35 @@ export const AI_MANJU_SOURCES: AiManjuSource[] = [
     type: 'channel',
     id: 'UCGTOw4vyHGc7nbimYUveI0w',
   },
+  // 2026-12-06 每週自動收進：使用者在網頁「管理追蹤」加的頻道（promote_ai.py）
+  {
+    key: 'UCfF-AiH-_xNX95wxEj3bd2A',
+    name: '煊煊看劇',
+    type: 'channel',
+    group: 'mine',
+    id: 'UCfF-AiH-_xNX95wxEj3bd2A',
+  },
+  {
+    key: 'UCL69skF8lJz4xijrVLra-lg',
+    name: '爽爆追剧堂',
+    type: 'channel',
+    group: 'mine',
+    id: 'UCL69skF8lJz4xijrVLra-lg',
+  },
+  {
+    key: 'UC9eNXH0fiyFpkYpdneV9TkA',
+    name: '水夢飄香 | 追劇推薦',
+    type: 'channel',
+    group: 'mine',
+    id: 'UC9eNXH0fiyFpkYpdneV9TkA',
+  },
+  {
+    key: 'UCdmmXG0dHYPOxJLcNo4BXJQ',
+    name: '雲星劇場',
+    type: 'channel',
+    group: 'mine',
+    id: 'UCdmmXG0dHYPOxJLcNo4BXJQ',
+  },
 ];
 
 export function feedUrl(source: AiManjuSource): string {
