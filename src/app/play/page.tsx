@@ -25,13 +25,14 @@ import {
   savePlayRecord,
   subscribeToDataUpdates,
 } from '@/lib/db.client';
-import { SearchResult } from '@/lib/types';
-import { getVideoResolutionFromM3u8, processImageUrl } from '@/lib/utils';
 import { iosPlayMode } from '@/lib/hls-disguise';
 import { diagMark, diagStart } from '@/lib/play-diag';
+import { SearchResult } from '@/lib/types';
+import { getVideoResolutionFromM3u8, processImageUrl } from '@/lib/utils';
 import { ensureVideoSource } from '@/lib/video-source';
 
 import EpisodeSelector from '@/components/EpisodeSelector';
+import MobilePlayerFrame from '@/components/MobilePlayerFrame';
 import PageLayout from '@/components/PageLayout';
 import StarLaterButton from '@/components/StarLaterButton';
 import VideoCard from '@/components/VideoCard';
@@ -1404,7 +1405,7 @@ function PlayPageClient() {
         lang: 'zh-cn',
         hotkey: false,
         fastForward: true,
-        autoOrientation: true,
+        autoOrientation: !window.matchMedia('(pointer: coarse)').matches,
         lock: true,
         moreVideoAttr: {
           crossOrigin: 'anonymous',
@@ -2176,10 +2177,10 @@ function PlayPageClient() {
 
   return (
     <PageLayout activePath='/play'>
-      <div className='flex flex-col gap-3 py-4 px-5 lg:px-[3rem] 2xl:px-20'>
+      <div className='flex flex-col gap-3 py-3 px-3 md:px-5 lg:px-[3rem] 2xl:px-20'>
         {/* 第一行：影片标题 */}
         <div className='py-1'>
-          <h1 className='text-xl font-semibold text-gray-900 dark:text-gray-100'>
+          <h1 className='line-clamp-2 text-base font-semibold text-gray-900 dark:text-gray-100 md:line-clamp-none md:text-xl'>
             {videoTitle || '影片标题'}
             {totalEpisodes > 1 && (
               <span className='text-gray-500 dark:text-gray-400'>
@@ -2244,10 +2245,14 @@ function PlayPageClient() {
                 isEpisodeSelectorCollapsed ? 'col-span-1' : 'md:col-span-3'
               }`}
             >
-              <div className='relative w-full h-[300px] lg:h-full'>
+              <MobilePlayerFrame
+                playerRef={artPlayerRef}
+                streamKey={videoUrl}
+                blocked={!!fatalError || isVideoLoading}
+              >
                 <div
                   ref={artRef}
-                  className='bg-black w-full h-full rounded-xl overflow-hidden shadow-lg'
+                  className='bg-black w-full h-full rounded-t-xl md:rounded-xl overflow-hidden shadow-lg max-md:[&_.art-video-player]:[--art-progress-height:16px]'
                 ></div>
 
                 {/* 自動換源進度提示（fallbackProgress 有值時顯示） */}
@@ -2311,7 +2316,7 @@ function PlayPageClient() {
                   <div className='absolute inset-0 bg-black/85 backdrop-blur-sm rounded-xl flex items-center justify-center z-[500] transition-all duration-300'>
                     <div className='text-center max-w-md mx-auto px-6'>
                       {/* 动画影院图标 */}
-                      <div className='relative mb-8'>
+                      <div className='relative mb-8 hidden sm:block'>
                         <div className='relative mx-auto w-24 h-24 bg-gradient-to-r from-green-500 to-emerald-600 rounded-2xl shadow-2xl flex items-center justify-center transform hover:scale-105 transition-transform duration-300'>
                           <div className='text-white text-4xl'>🎬</div>
                           {/* 旋转光环 */}
@@ -2363,7 +2368,7 @@ function PlayPageClient() {
                     </div>
                   </div>
                 )}
-              </div>
+              </MobilePlayerFrame>
             </div>
 
             {/* 选集和换源 - 在移动端始终显示，在 lg 及以上可折叠 */}

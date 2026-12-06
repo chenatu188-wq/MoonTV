@@ -1,0 +1,38 @@
+/** @jest-environment jsdom */
+import { fireEvent, render, screen } from '@testing-library/react';
+import type Artplayer from 'artplayer';
+import React from 'react';
+
+import MobilePlayerFrame from './MobilePlayerFrame';
+
+it('保留直式畫面空間並讓手機快速快轉、倒退、切換倍速與全螢幕', () => {
+  const playerRef = { current: null as Artplayer | null };
+  render(
+    <MobilePlayerFrame playerRef={playerRef} streamKey='test'>
+      <video data-testid='video' />
+    </MobilePlayerFrame>
+  );
+  const video = screen.getByTestId('video') as HTMLVideoElement;
+  const forward = screen.getByRole('button', { name: '快進 10 秒' });
+  expect(forward).toBeDisabled();
+  const player = { video, playbackRate: 1, fullscreenWeb: false };
+  playerRef.current = player as Artplayer;
+  Object.defineProperties(video, {
+    readyState: { value: 1 },
+    duration: { value: 45 },
+    videoHeight: { value: 1920 },
+    videoWidth: { value: 1080 },
+  });
+  fireEvent.loadedMetadata(video);
+  expect(video.parentElement?.className).toContain('155vw');
+  video.currentTime = 40;
+  fireEvent.click(forward);
+  expect(video.currentTime).toBe(45);
+  video.currentTime = 5;
+  fireEvent.click(screen.getByRole('button', { name: '倒退 10 秒' }));
+  expect(video.currentTime).toBe(0);
+  fireEvent.click(screen.getByRole('button', { name: '切換倍速，目前 1 倍' }));
+  expect(player.playbackRate).toBe(1.25);
+  fireEvent.click(screen.getByRole('button', { name: '全螢幕' }));
+  expect(player.fullscreenWeb).toBe(true);
+});
