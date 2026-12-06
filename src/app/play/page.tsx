@@ -1406,6 +1406,9 @@ function PlayPageClient() {
         hotkey: false,
         fastForward: true,
         autoOrientation: !window.matchMedia('(pointer: coarse)').matches,
+        cssVar: window.matchMedia('(max-width: 767px)').matches
+          ? { '--art-progress-height': '16px' }
+          : {},
         lock: true,
         moreVideoAttr: {
           crossOrigin: 'anonymous',
@@ -2252,7 +2255,7 @@ function PlayPageClient() {
               >
                 <div
                   ref={artRef}
-                  className='bg-black w-full h-full rounded-t-xl md:rounded-xl overflow-hidden shadow-lg max-md:[&_.art-video-player]:[--art-progress-height:16px]'
+                  className='bg-black w-full h-full rounded-t-xl md:rounded-xl overflow-hidden shadow-lg'
                 ></div>
 
                 {/* 自動換源進度提示（fallbackProgress 有值時顯示） */}
