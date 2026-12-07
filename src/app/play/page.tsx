@@ -1700,7 +1700,7 @@ function PlayPageClient() {
               <MobilePlayerFrame
                 playerRef={artPlayerRef}
                 streamKey={videoUrl}
-                blocked={isVideoLoading}
+                loading={isVideoLoading}
               >
                 <div
                   ref={artRef}
