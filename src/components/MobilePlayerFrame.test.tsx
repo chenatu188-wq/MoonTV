@@ -5,6 +5,16 @@ import React from 'react';
 
 import MobilePlayerFrame from './MobilePlayerFrame';
 
+it('影片仍在載入時，允許手機使用者手動開始播放', () => {
+  const video = document.createElement('video');
+  const play = jest.spyOn(video, 'play').mockResolvedValue(undefined);
+  const playerRef = { current: { video } as Artplayer };
+  render(<MobilePlayerFrame playerRef={playerRef} streamKey='test' loading />);
+  expect(screen.getByRole('button', { name: '快進 10 秒' })).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: '播放' }));
+  expect(play).toHaveBeenCalledTimes(1);
+});
+
 it('保留直式畫面空間並讓手機快速快轉、倒退、切換倍速與全螢幕', () => {
   const playerRef = { current: null as Artplayer | null };
   render(

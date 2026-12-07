@@ -19,11 +19,13 @@ export default function MobilePlayerFrame({
   playerRef,
   streamKey,
   blocked = false,
+  loading = false,
 }: {
   children: ReactNode;
   playerRef: RefObject<Artplayer>;
   streamKey: string;
   blocked?: boolean;
+  loading?: boolean;
 }) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const [media, setMedia] = useState({
@@ -72,7 +74,7 @@ export default function MobilePlayerFrame({
     );
   };
 
-  const disabled = blocked || !media.ready;
+  const disabled = blocked || loading || !media.ready;
   return (
     <>
       <div
@@ -100,10 +102,11 @@ export default function MobilePlayerFrame({
         <button
           type='button'
           className={mobileButton}
-          disabled={disabled}
+          disabled={blocked || !streamKey}
           onClick={() => {
             const video = playerRef.current?.video;
             if (!video) return;
+            // iOS 可能要先收到點擊，才會開始緩衝並送出 canplay。
             if (video.paused) void video.play().catch(() => undefined);
             else video.pause();
           }}

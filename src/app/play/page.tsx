@@ -2251,7 +2251,8 @@ function PlayPageClient() {
               <MobilePlayerFrame
                 playerRef={artPlayerRef}
                 streamKey={videoUrl}
-                blocked={!!fatalError || isVideoLoading}
+                blocked={!!fatalError}
+                loading={isVideoLoading}
               >
                 <div
                   ref={artRef}
@@ -2273,7 +2274,7 @@ function PlayPageClient() {
                 )}
 
                 {/* 致命错误重试蒙层 */}
-                {fatalError && !isVideoLoading && (
+                {fatalError && (
                   <div className='absolute inset-0 bg-black/85 backdrop-blur-sm rounded-xl flex items-center justify-center z-[600]'>
                     <div className='text-center max-w-md mx-auto px-6'>
                       <div className='mx-auto mb-5 w-16 h-16 rounded-2xl bg-gradient-to-r from-red-500 to-orange-500 flex items-center justify-center shadow-lg'>
@@ -2315,7 +2316,7 @@ function PlayPageClient() {
                 )}
 
                 {/* 换源加载蒙层 */}
-                {isVideoLoading && (
+                {isVideoLoading && !fatalError && (
                   <div className='absolute inset-0 bg-black/85 backdrop-blur-sm rounded-xl flex items-center justify-center z-[500] transition-all duration-300'>
                     <div className='text-center max-w-md mx-auto px-6'>
                       {/* 动画影院图标 */}
