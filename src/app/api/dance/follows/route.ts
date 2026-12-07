@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 
 import {
   type SharedFollow,
@@ -11,6 +11,11 @@ import {
   sanitizeFollows,
   settleDance,
 } from '@/lib/dance-follows';
+import {
+  isElderRequest,
+  readElderFollows,
+  updateElderFollows,
+} from '@/lib/elder-follows';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -60,12 +65,17 @@ async function state() {
   };
 }
 
-export async function GET() {
-  return json(await state());
+/** 长辈密码登入的看自己那份（存在伺服器硬碟，不经过 Mac），看不到站长追踪的 */
+async function elderState() {
+  return { follows: (await readElderFollows()).dance, pending: [] };
+}
+
+export async function GET(req: NextRequest) {
+  return json(isElderRequest(req) ? await elderState() : await state());
 }
 
 /** body: { op: 'add' | 'rm', type, id, name } */
-export async function POST(req: Request) {
+export async function POST(req: NextRequest) {
   let body: { op?: string } & Record<string, unknown>;
   try {
     body = await req.json();
@@ -76,6 +86,26 @@ export async function POST(req: Request) {
   const follow = sanitizeFollow(body);
   if ((op !== 'add' && op !== 'rm') || !follow) {
     return json({ error: '格式错误' }, 400);
+  }
+
+  if (isElderRequest(req)) {
+    try {
+      const error = await updateElderFollows((d) => {
+        const has = d.dance.some((f) => f.id === follow.id);
+        if (op === 'rm') {
+          d.dance = d.dance.filter((f) => f.id !== follow.id);
+        } else if (!has) {
+          if (d.dance.length >= MAX_DANCE_FOLLOWS)
+            return `最多追踪 ${MAX_DANCE_FOLLOWS} 个，请先移除不看的`;
+          d.dance.push(follow);
+        }
+        return null;
+      });
+      if (error) return json({ error }, 400);
+    } catch {
+      return json({ error: '存档失败，请稍后再试' }, 500);
+    }
+    return json(await elderState());
   }
 
   const confirmed = await shared();
@@ -89,7 +119,10 @@ export async function POST(req: Request) {
       applyPending(confirmed, pending).length >= MAX_DANCE_FOLLOWS &&
       !confirmed.some((f) => f.id === follow.id)
     )
-      return json({ error: `最多追踪 ${MAX_DANCE_FOLLOWS} 个，请先移除不看的` }, 400);
+      return json(
+        { error: `最多追踪 ${MAX_DANCE_FOLLOWS} 个，请先移除不看的` },
+        400
+      );
     addPendingDance(op, follow);
   }
   return json(await state());

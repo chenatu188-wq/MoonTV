@@ -253,10 +253,19 @@ function FacebookClient() {
       ]);
       setData((x) => (x ? { ...x, pending: d.pending } : x));
       if (op === 'add') setInput('');
+      // 站长和长辈各看各的：别人已经追踪的粉专，加了马上就有，不用等 Mac
+      const fresh = await load();
+      const present = !!fresh?.pages.some(
+        (p) => p.page.toLowerCase() === d.page.toLowerCase()
+      );
       setMsg(
         op === 'add'
-          ? `已送出「${d.page}」，站长的 Mac 约 5 分钟内会去抓，抓好自动出现`
-          : `已送出移除「${d.page}」，约 5 分钟内生效`
+          ? present
+            ? `已追踪「${d.page}」`
+            : `已送出「${d.page}」，站长的 Mac 约 5 分钟内会去抓，抓好自动出现`
+          : present
+          ? `已送出移除「${d.page}」，约 5 分钟内生效`
+          : `已移除「${d.page}」`
       );
     } catch (e) {
       setMsg((e as Error).message);
