@@ -639,6 +639,15 @@ function AiManjuClient() {
     return resumeFrom(found?.seconds ?? 0);
   }, [playingId]);
   const position = usePlayerSeconds('youtube', playerRef, playingId, startAt);
+  // 快进：叫 YouTube 播放器跳到目前位置 +10 秒；先改 position，连按才会一直往后
+  const skipForward = useCallback(() => {
+    const to = Math.floor(position.current) + 10;
+    position.current = to;
+    playerRef.current?.contentWindow?.postMessage(
+      JSON.stringify({ event: 'command', func: 'seekTo', args: [to, true] }),
+      '*'
+    );
+  }, [position]);
   // 卡片上的 ☆ 跟播放器的「标记」是同一份清单：先收藏，看过的会记住看到哪
   const favCtx = useMemo(() => {
     const ids = new Set(marks.map((m) => m.id));
@@ -1888,6 +1897,13 @@ function AiManjuClient() {
                     <span className='min-w-0 flex-1 truncate text-gray-300'>
                       {playing.title}
                     </span>
+                    <button
+                      onClick={skipForward}
+                      className='shrink-0 rounded-full bg-white/10 px-3 py-1 hover:bg-white/20'
+                      title='往后跳 10 秒'
+                    >
+                      快进 10 秒 ⏩
+                    </button>
                     {upNext && (
                       <button
                         onClick={playNext}
@@ -1935,6 +1951,14 @@ function AiManjuClient() {
                     data-web-full
                   >
                     ⛶ 网页全屏
+                  </button>
+                  <button
+                    onClick={skipForward}
+                    className='rounded-full bg-white/10 px-3 py-1.5 text-sm text-white hover:bg-white/20'
+                    title='往后跳 10 秒'
+                    data-skip-forward
+                  >
+                    快进 10 秒 ⏩
                   </button>
                   <button
                     onClick={() => swipeTo('next')}
