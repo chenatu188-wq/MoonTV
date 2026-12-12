@@ -1811,6 +1811,63 @@ export const AI_MANJU_SOURCES: AiManjuSource[] = [
     group: 'mine',
     id: 'UCdmmXG0dHYPOxJLcNo4BXJQ',
   },
+  // 2026-12-13 每週自動收進：使用者在網頁「管理追蹤」加的頻道（promote_ai.py）
+  {
+    key: 'UCMFgk4Jfz-qyoYaG8_2eK0A',
+    name: 'Yuki',
+    type: 'channel',
+    group: 'mine',
+    id: 'UCMFgk4Jfz-qyoYaG8_2eK0A',
+  },
+  {
+    key: 'UCorZdLS3Wv_NLh9S0rG1jzg',
+    name: '追劇熊',
+    type: 'channel',
+    group: 'mine',
+    id: 'UCorZdLS3Wv_NLh9S0rG1jzg',
+  },
+  {
+    key: 'UC3ZqYBJU0wYFhF9DEuuGhzQ',
+    name: '薯饼小剧场',
+    type: 'channel',
+    group: 'mine',
+    id: 'UC3ZqYBJU0wYFhF9DEuuGhzQ',
+  },
+  {
+    key: 'UCqGSnY7u0rYBMXVsiPYwlBQ',
+    name: 'AniVerse AI漫剧宇宙',
+    type: 'channel',
+    group: 'mine',
+    id: 'UCqGSnY7u0rYBMXVsiPYwlBQ',
+  },
+  {
+    key: 'UCvDURcm5F2shQgbaG5FHztQ',
+    name: '大佬短剧场',
+    type: 'channel',
+    group: 'mine',
+    id: 'UCvDURcm5F2shQgbaG5FHztQ',
+  },
+  {
+    key: 'UCjQ-QIduatXljNwMlY_EMNQ',
+    name: '风云爽剧',
+    type: 'channel',
+    group: 'mine',
+    id: 'UCjQ-QIduatXljNwMlY_EMNQ',
+  },
+  {
+    key: 'UC0wsLhY3C6Z6A9LixkMGzKQ',
+    name: '短劇上新社',
+    type: 'channel',
+    group: 'mine',
+    id: 'UC0wsLhY3C6Z6A9LixkMGzKQ',
+  },
+  {
+    key: 'UCbjPD3omt6v5x-KhEfkd4kQ',
+    name: 'Vanta-Drama',
+    type: 'channel',
+    group: 'mine',
+    id: 'UCbjPD3omt6v5x-KhEfkd4kQ',
+  },
 ];
 
 export function feedUrl(source: AiManjuSource): string {
