@@ -7,6 +7,7 @@ import {
   fetchCategories,
   fetchDramaPage,
   FILTER_THEME,
+  isChineseDrama,
   parseDramaList,
   parseFilter,
   SHORT_DRAMA_TABS,
@@ -21,8 +22,8 @@ export interface ShortDramaList {
   items: ShortDrama[];
 }
 
-/** 每个分页抓两页，一页 20 部 */
-const PAGES = 2;
+/** 每个分页抓三页，一页 20 部（外文剧会筛掉，多抓一页补回来） */
+const PAGES = 3;
 /** 封面网址约两天过期，片单本身变动不快，2 小时抓一次 */
 const FRESH_MS = 2 * 60 * 60 * 1000;
 let cache: { lists: ShortDramaList[]; at: number } | null = null;
@@ -38,6 +39,7 @@ async function loadTab(
   for (let page = 0; page < PAGES; page++) {
     const data = await fetchDramaPage(theme, cursor, filter);
     for (const d of parseDramaList(data)) {
+      if (!isChineseDrama(d)) continue;
       if (!seen.has(d.id)) {
         seen.add(d.id);
         out.push(d);

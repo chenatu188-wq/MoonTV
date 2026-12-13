@@ -15,6 +15,10 @@ export interface ShortDrama {
   description: string;
   isNew: boolean;
   isHot: boolean;
+  /** TikTok 标了「含有 AI 生成内容」（看第 1 集的标记） */
+  ai: boolean;
+  /** 剧的语言，例如 zh-Hant、id、vi；没给是空字串 */
+  lang: string;
 }
 
 export interface ShortDramaTab {
@@ -55,10 +59,19 @@ export function parseDramaList(data: any): ShortDrama[] {
       description: String(d.description ?? '').slice(0, 200),
       isNew: d.labelNew === true,
       isHot: d.labelHot === true,
+      ai: d.firstEpisodeItemInfo?.ShowAIGC === true,
+      lang: String(d.metadataLanguageCode ?? '').slice(0, 20),
     });
   }
   return out;
 }
+
+/**
+ * 台湾区的片单里混着印尼文、越南文的剧（2026-12-13 实测 20 部里有 2 部），看不懂，不列。
+ * 没标语言的照列。
+ */
+export const isChineseDrama = (d: Pick<ShortDrama, 'lang'>) =>
+  d.lang === '' || /^zh/i.test(d.lang);
 
 /** 分类筛选：每组最多选一个题材（组跟组之间是「而且」），外加发行时间 */
 export interface DramaFilter {
@@ -138,6 +151,8 @@ export async function fetchDramaPage(
     count: '20',
     cursor,
     themeType: String(theme),
+    // 有这个才会附上第 1 集的资料（AI 标记在那里面），2026-12-13 实测
+    oneColumnMode: 'true',
   });
   if (filter?.tags.length) q.set('tagIDList', filter.tags.join(','));
   if (filter?.days) q.set('categoryDateType', filter.days === 7 ? '1' : '2');

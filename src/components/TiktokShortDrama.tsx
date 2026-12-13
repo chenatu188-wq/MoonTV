@@ -13,6 +13,8 @@ import HScroll from '@/components/HScroll';
 
 import type { ShortDramaList } from '@/app/api/tiktok-manju/shortdrama/route';
 
+const AI_ONLY_KEY = 'tiktok-shortdrama-ai-only';
+
 const DAYS: { value: 7 | 30 | null; name: string }[] = [
   { value: null, name: '不限' },
   { value: 7, name: '7 天内' },
@@ -33,7 +35,14 @@ const chip = (on: boolean) =>
   }`;
 
 /** 短剧卡片：每一格都是连结，另开 TikTok 的短剧页从第 1 集看起 */
-function DramaCards({ items }: { items: ShortDrama[] }) {
+function DramaCards({
+  items,
+  rankOf,
+}: {
+  items: ShortDrama[];
+  /** 名次照完整片单算（只看 AI 时不会重排） */
+  rankOf?: (id: string) => number;
+}) {
   return (
     <>
       {items.map((d, i) => (
@@ -57,8 +66,13 @@ function DramaCards({ items }: { items: ShortDrama[] }) {
               />
             )}
             <span className='absolute left-0 top-0 rounded-br-lg bg-red-500 px-1.5 py-0.5 text-xs font-bold text-white'>
-              {i + 1}
+              {rankOf ? rankOf(d.id) : i + 1}
             </span>
+            {d.ai && (
+              <span className='absolute right-0 top-0 rounded-bl-lg bg-purple-600 px-1.5 py-0.5 text-xs font-bold text-white'>
+                AI
+              </span>
+            )}
             {d.episodes > 0 && (
               <span className='absolute bottom-1 right-1 rounded bg-black/70 px-1 py-0.5 text-[10px] text-white'>
                 {d.episodes} 集
@@ -161,6 +175,20 @@ export default function TiktokShortDrama({
   // 每组题材最多选一个：picked[组的位置] = 题材 id
   const [picked, setPicked] = useState<Record<number, string>>({});
   const [days, setDays] = useState<7 | 30 | null>(null);
+  // 只看 TikTok 标了「AI 生成」的剧；记在这台装置
+  const [aiOnly, setAiOnly] = useState(false);
+  useEffect(() => {
+    setAiOnly(localStorage.getItem(AI_ONLY_KEY) === '1');
+  }, []);
+  const toggleAiOnly = () =>
+    setAiOnly((on) => {
+      try {
+        localStorage.setItem(AI_ONLY_KEY, on ? '0' : '1');
+      } catch {
+        // 存不了就只在这次有效
+      }
+      return !on;
+    });
   const [result, setResult] = useState<{
     key: string;
     items: ShortDrama[] | null;
@@ -216,7 +244,8 @@ export default function TiktokShortDrama({
   if (!lists) return null;
   const list = lists.find((l) => l.key === tab) ?? lists[0];
   const filtering = filterKey !== '';
-  const items = filtering ? result?.items ?? null : list.items;
+  const allItems = filtering ? result?.items ?? null : list.items;
+  const items = allItems && aiOnly ? allItems.filter((d) => d.ai) : allItems;
   const clear = () => {
     setPicked({});
     setDays(null);
@@ -255,6 +284,14 @@ export default function TiktokShortDrama({
             {open ? '▴' : '▾'}
           </button>
         )}
+        <button
+          onClick={toggleAiOnly}
+          className={chip(aiOnly)}
+          title='只列 TikTok 标了「含有 AI 生成内容」的剧'
+          data-shortdrama-ai-only
+        >
+          只看 AI 短剧
+        </button>
         <span className='text-xs text-gray-500 dark:text-gray-400'>
           点了另开 TikTok 短剧页，要登入 TikTok 才能看
         </span>
@@ -317,6 +354,8 @@ export default function TiktokShortDrama({
         <div className='rounded-lg bg-gray-50 p-6 text-center text-sm text-gray-500 dark:bg-gray-900 dark:text-gray-400'>
           {result?.error
             ? '读不到筛选结果，等一下再试'
+            : aiOnly && allItems && allItems.length > 0
+            ? '这里没有标 AI 的短剧，换个分页或关掉「只看 AI 短剧」'
             : '这个组合没有短剧，少选一个条件试试'}
         </div>
       ) : (
@@ -324,7 +363,10 @@ export default function TiktokShortDrama({
           resetKey={`${filtering ? filterKey : list.key}:${items.length}`}
           arrowTop='4.5rem'
         >
-          <DramaCards items={items} />
+          <DramaCards
+            items={items}
+            rankOf={(id) => (allItems?.findIndex((d) => d.id === id) ?? 0) + 1}
+          />
         </HScroll>
       )}
 
