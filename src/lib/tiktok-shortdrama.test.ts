@@ -1,5 +1,6 @@
 import {
   findCreator,
+  isChineseDrama,
   parseCategories,
   parseCreator,
   parseDramaList,
@@ -32,8 +33,22 @@ describe('parseDramaList', () => {
         description: '簡介',
         isNew: true,
         isHot: false,
+        ai: false,
+        lang: '',
       },
     ]);
+  });
+
+  it('读出 AI 标记和语言', () => {
+    const [d] = parseDramaList({
+      dramaList: [
+        drama({
+          metadataLanguageCode: 'zh-Hant',
+          firstEpisodeItemInfo: { ShowAIGC: true },
+        }),
+      ],
+    });
+    expect(d).toMatchObject({ ai: true, lang: 'zh-Hant' });
   });
 
   it('没有缩图尺寸时退回原图', () => {
@@ -60,6 +75,14 @@ describe('parseDramaList', () => {
     expect(parseDramaList(null)).toEqual([]);
     expect(parseDramaList({ statusCode: 10101 })).toEqual([]);
   });
+});
+
+it('isChineseDrama 只留中文和没标语言的', () => {
+  expect(isChineseDrama({ lang: 'zh-Hant' })).toBe(true);
+  expect(isChineseDrama({ lang: 'zh-Hans' })).toBe(true);
+  expect(isChineseDrama({ lang: '' })).toBe(true);
+  expect(isChineseDrama({ lang: 'id' })).toBe(false);
+  expect(isChineseDrama({ lang: 'vi' })).toBe(false);
 });
 
 it('shortDramaUrl 从第 1 集开始', () => {
