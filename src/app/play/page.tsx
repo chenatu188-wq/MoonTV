@@ -1106,7 +1106,7 @@ function PlayPageClient() {
 
     try {
       // 创建新的播放器实例
-      Artplayer.PLAYBACK_RATE = [0.5, 0.75, 1, 1.25, 1.5, 2, 3];
+      Artplayer.PLAYBACK_RATE = [0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3];
       Artplayer.USE_RAF = true;
 
       artPlayerRef.current = new Artplayer({
@@ -1334,7 +1334,7 @@ function PlayPageClient() {
               updateSpeedControlLabel(externalPlaybackRate);
             },
             click: function () {
-              const rates = [0.5, 0.75, 1, 1.25, 1.5, 2, 3];
+              const rates = [0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3];
               const current = artPlayerRef.current?.playbackRate || 1;
               const currentIndex = rates.findIndex(
                 (r) => Math.abs(r - current) < 0.001

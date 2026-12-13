@@ -12,7 +12,7 @@ import {
 
 const mobileButton =
   'flex min-h-11 touch-manipulation flex-col items-center justify-center gap-0.5 whitespace-nowrap rounded-md bg-gray-800 px-0.5 text-xs font-medium text-white active:bg-gray-700 disabled:opacity-50';
-const rates = [1, 1.25, 1.5, 2];
+const rates = [1, 1.25, 1.5, 2, 2.5, 3];
 
 export default function MobilePlayerFrame({
   children,
