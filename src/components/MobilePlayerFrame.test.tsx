@@ -46,3 +46,25 @@ it('保留直式畫面空間並讓手機快速快轉、倒退、切換倍速與�
   fireEvent.click(screen.getByRole('button', { name: '全螢幕' }));
   expect(player.fullscreenWeb).toBe(true);
 });
+
+it('倍速可一路切到 2.5、3 倍再回到 1 倍', () => {
+  const playerRef = { current: null as Artplayer | null };
+  render(
+    <MobilePlayerFrame playerRef={playerRef} streamKey='test'>
+      <video data-testid='video' />
+    </MobilePlayerFrame>
+  );
+  const video = screen.getByTestId('video') as HTMLVideoElement;
+  const player = { video, playbackRate: 2, fullscreenWeb: false };
+  playerRef.current = player as Artplayer;
+  Object.defineProperties(video, {
+    readyState: { value: 1 },
+    duration: { value: 45 },
+  });
+  fireEvent.loadedMetadata(video);
+  const button = screen.getByRole('button', { name: /切換倍速/ });
+  for (const rate of [2.5, 3, 1]) {
+    fireEvent.click(button);
+    expect(player.playbackRate).toBe(rate);
+  }
+});

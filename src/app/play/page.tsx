@@ -1373,7 +1373,7 @@ function PlayPageClient() {
 
     try {
       // 创建新的播放器实例
-      Artplayer.PLAYBACK_RATE = [0.5, 0.75, 1, 1.25, 1.5, 2, 3];
+      Artplayer.PLAYBACK_RATE = [0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3];
       Artplayer.USE_RAF = true;
 
       artPlayerRef.current = new Artplayer({
@@ -1832,9 +1832,9 @@ function PlayPageClient() {
             position: 'right',
             index: 10,
             html: '<span class="art-icon speed-toggle-text" style="padding: 0 8px; font-size: 13px; font-weight: 600;">1x</span>',
-            tooltip: '播放速度（點擊切換 1x → 1.25x → 1.5x → 2x）',
+            tooltip: '播放速度（點擊切換 1x → 1.25x → 1.5x → 2x → 2.5x → 3x）',
             click: function () {
-              const rates = [1, 1.25, 1.5, 2];
+              const rates = [1, 1.25, 1.5, 2, 2.5, 3];
               const current = artPlayerRef.current?.playbackRate || 1;
               // 用 Math.abs 比對浮點數，避免 1.5 != 1.5 之類的坑
               const idx = rates.findIndex((r) => Math.abs(r - current) < 0.01);
