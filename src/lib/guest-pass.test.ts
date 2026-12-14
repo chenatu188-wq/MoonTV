@@ -48,9 +48,9 @@ describe('guestPeriod', () => {
 });
 
 describe('guestCodeFor', () => {
-  it('四位数字，同一期同一个主密码算出来一样', async () => {
+  it('六位数字，同一期同一个主密码算出来一样', async () => {
     const a = await guestCodeFor('secret', 100);
-    expect(a).toMatch(/^\d{4}$/);
+    expect(a).toMatch(/^\d{6}$/);
     expect(await guestCodeFor('secret', 100)).toBe(a);
   });
 
