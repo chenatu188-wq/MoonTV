@@ -3,7 +3,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 
 import { getAuthInfoFromCookie } from '@/lib/auth';
-import { currentGuestPass } from '@/lib/guest-pass';
+import { getSessionRole } from '@/lib/session';
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -29,17 +29,14 @@ export async function middleware(request: NextRequest) {
 
   // localstorage模式：在middleware中完成验证
   if (storageType === 'localstorage') {
-    const validPasswords = [
-      process.env.PASSWORD,
-      process.env.PASSWORD_TV,
-    ].filter(Boolean);
-    if (authInfo.password && validPasswords.includes(authInfo.password)) {
-      return NextResponse.next();
-    }
-    // 访客密码：每个请求都跟「这一期」的密码比，换期后旧密码当场失效
-    const guest = await currentGuestPass();
-    if (!authInfo.password || authInfo.password !== guest?.code) {
-      return handleAuthFailure(request, pathname);
+    const role = await getSessionRole(request);
+    if (!role) {
+      const response = handleAuthFailure(request, pathname);
+      // 旧版 cookie 里是明文密码，别让它继续留在浏览器里
+      if (authInfo.password) {
+        response.cookies.set('auth', '', { path: '/', expires: new Date(0) });
+      }
+      return response;
     }
     return NextResponse.next();
   }
