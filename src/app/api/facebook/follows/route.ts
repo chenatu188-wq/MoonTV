@@ -31,7 +31,7 @@ async function visiblePending(elder: boolean) {
 }
 
 export async function GET(req: NextRequest) {
-  return json({ pending: await visiblePending(isElderRequest(req)) });
+  return json({ pending: await visiblePending(await isElderRequest(req)) });
 }
 
 /** body: { op: 'add' | 'rm', page: string, total?: number }；page 可以是粉专名称或网址 */
@@ -62,7 +62,7 @@ export async function POST(req: NextRequest) {
   } catch (e) {
     return json({ error: `读不到 FB 资料：${(e as Error).message}` }, 502);
   }
-  const elder = isElderRequest(req);
+  const elder = await isElderRequest(req);
   const pending = listFbPending();
   const inMac = inMacList(data, page);
   if (op === 'add' && !inMac) {

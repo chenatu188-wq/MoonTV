@@ -15,7 +15,7 @@ import { NextRequest } from 'next/server';
 import path from 'path';
 
 import type { SharedFollow } from '@/lib/ai-manju-shared';
-import { getAuthInfoFromCookie } from '@/lib/auth';
+import { getSessionRole } from '@/lib/session';
 
 export interface ElderFollows {
   dance: SharedFollow[];
@@ -36,10 +36,8 @@ const file = () =>
 const EMPTY = (): ElderFollows => ({ dance: [], fb: [], fbElderOnly: [] });
 
 /** 这个请求是不是用长辈密码登入的（不论「限制长辈」开关有没有开） */
-export function isElderRequest(req: NextRequest): boolean {
-  const elder = process.env.PASSWORD_ELDER;
-  if (!elder) return false;
-  return getAuthInfoFromCookie(req)?.password === elder;
+export async function isElderRequest(req: NextRequest): Promise<boolean> {
+  return (await getSessionRole(req)) === 'elder';
 }
 
 export const sameFbPage = (a: string, b: string) =>

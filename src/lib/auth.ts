@@ -2,7 +2,10 @@ import { NextRequest } from 'next/server';
 
 // 从cookie获取认证信息 (服务端使用)
 export function getAuthInfoFromCookie(request: NextRequest): {
+  /** 旧版 cookie 才有（明文密码），已不再接受，只用来认出并清掉 */
   password?: string;
+  /** localstorage 模式的登入凭证，见 lib/session.ts */
+  token?: string;
   username?: string;
   signature?: string;
   timestamp?: number;

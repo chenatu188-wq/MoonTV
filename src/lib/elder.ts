@@ -2,7 +2,7 @@
  * 长辈密码（PASSWORD_ELDER）登入的人只能用 YouTube／TikTok／抖音官方嵌入的分区，
  * 看不到大陆 VOD 片源（首页、搜索、电影剧集等分类、播放页）和 FB 影片。
  *
- * 真正挡人的是 middleware（看 cookie 里的密码）；这里的 ROLE_COOKIE 只是给前端
+ * 真正挡人的是 middleware（看 cookie 里签过章的身分）；这里的 ROLE_COOKIE 只是给前端
  * 藏选单用的记号，不是密码，被改掉也只会多看到几个点了进不去的按钮。
  *
  * 开关在主密码登入的设置面板（ElderLimitCard → /api/elder-limit），关掉后记号会被清掉、选单全部回来。

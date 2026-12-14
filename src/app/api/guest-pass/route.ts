@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-import { getAuthInfoFromCookie } from '@/lib/auth';
 import { currentGuestPass } from '@/lib/guest-pass';
+import { getSessionRole } from '@/lib/session';
 
 export const runtime = 'edge';
 export const dynamic = 'force-dynamic';
@@ -14,16 +14,16 @@ export const dynamic = 'force-dynamic';
  */
 export async function GET(request: NextRequest) {
   const headers = { 'Cache-Control': 'no-store' };
-  const auth = getAuthInfoFromCookie(request);
+  const role = await getSessionRole(request);
   const guest = await currentGuestPass();
 
-  if (process.env.PASSWORD && auth?.password === process.env.PASSWORD) {
+  if (role === 'owner') {
     return NextResponse.json(
       guest ? { enabled: true, ...guest } : { enabled: false },
       { headers }
     );
   }
-  if (guest && auth?.password === guest.code) {
+  if (guest && role === 'guest') {
     return NextResponse.json(
       {
         enabled: true,

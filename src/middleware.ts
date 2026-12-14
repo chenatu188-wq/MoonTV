@@ -9,7 +9,7 @@ import {
   isElderBlocked,
   ROLE_COOKIE,
 } from '@/lib/elder';
-import { currentGuestPass } from '@/lib/guest-pass';
+import { getSessionRole } from '@/lib/session';
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -35,25 +35,19 @@ export async function middleware(request: NextRequest) {
 
   // localstorage模式：在middleware中完成验证
   if (storageType === 'localstorage') {
-    // 主密码、长辈固定密码（PASSWORD_ELDER，不会过期）
-    const validPasswords = [
-      process.env.PASSWORD,
-      process.env.PASSWORD_ELDER,
-    ].filter(Boolean);
-    if (authInfo.password && validPasswords.includes(authInfo.password)) {
-      // 开关在主密码的设置面板里（/api/elder-limit），关掉就不限制长辈
-      const elder =
-        !!process.env.PASSWORD_ELDER &&
-        authInfo.password === process.env.PASSWORD_ELDER &&
-        (await elderLimitOn(request));
-      return withRole(request, elderGate(request, pathname, elder), elder);
+    const role = await getSessionRole(request);
+    if (!role) {
+      const response = handleAuthFailure(request, pathname);
+      // 旧版 cookie 里是明文密码，别让它继续留在浏览器里
+      if (authInfo.password) {
+        response.cookies.set('auth', '', { path: '/', expires: new Date(0) });
+      }
+      return response;
     }
-    // 访客密码：每个请求都跟「这一期」的密码比，换期后旧密码当场失效
-    const guest = await currentGuestPass();
-    if (!authInfo.password || authInfo.password !== guest?.code) {
-      return handleAuthFailure(request, pathname);
-    }
-    return NextResponse.next();
+    if (role === 'guest') return NextResponse.next();
+    // 开关在主密码的设置面板里（/api/elder-limit），关掉就不限制长辈
+    const elder = role === 'elder' && (await elderLimitOn(request));
+    return withRole(request, elderGate(request, pathname, elder), elder);
   }
 
   // 其他模式：只验证签名

@@ -1,16 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-import { getAuthInfoFromCookie } from '@/lib/auth';
 import { getElderLimit, setElderLimit } from '@/lib/elder-switch';
+import { getSessionRole } from '@/lib/session';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const headers = { 'Cache-Control': 'no-store' };
 
-function isOwner(request: NextRequest): boolean {
-  const auth = getAuthInfoFromCookie(request);
-  return !!process.env.PASSWORD && auth?.password === process.env.PASSWORD;
+async function isOwner(request: NextRequest): Promise<boolean> {
+  return (await getSessionRole(request)) === 'owner';
 }
 
 /**
@@ -20,14 +19,14 @@ function isOwner(request: NextRequest): boolean {
  */
 export async function GET(request: NextRequest) {
   return NextResponse.json(
-    { limited: await getElderLimit(), owner: isOwner(request) },
+    { limited: await getElderLimit(), owner: await isOwner(request) },
     { headers }
   );
 }
 
 /** 只有主密码能切换 */
 export async function POST(request: NextRequest) {
-  if (!isOwner(request)) {
+  if (!(await isOwner(request))) {
     return NextResponse.json(
       { error: '只有用主密码登入才能改' },
       { status: 403, headers }

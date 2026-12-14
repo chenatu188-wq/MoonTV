@@ -5,6 +5,8 @@
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
 
+import { safeRedirect } from '@/lib/safe-redirect';
+
 import { ThemeToggle } from '@/components/ThemeToggle';
 
 function LoginPageClient() {
@@ -44,8 +46,7 @@ function LoginPageClient() {
       });
 
       if (res.ok) {
-        const redirect = searchParams.get('redirect') || '/';
-        router.replace(redirect);
+        router.replace(safeRedirect(searchParams.get('redirect')));
       } else if (res.status === 401) {
         setError('密码错误');
       } else if (res.status === 429) {
@@ -75,8 +76,7 @@ function LoginPageClient() {
       });
 
       if (res.ok) {
-        const redirect = searchParams.get('redirect') || '/';
-        router.replace(redirect);
+        router.replace(safeRedirect(searchParams.get('redirect')));
       } else {
         const data = await res.json().catch(() => ({}));
         setError(data.error ?? '服务器错误');

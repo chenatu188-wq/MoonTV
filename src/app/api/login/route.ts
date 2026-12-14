@@ -9,6 +9,7 @@ import {
   newFailLog,
   recordFail,
 } from '@/lib/guest-pass';
+import { createSessionToken, isHttps, SessionRole } from '@/lib/session';
 
 export const runtime = 'edge';
 
@@ -51,19 +52,10 @@ async function generateSignature(
 }
 
 // 生成认证Cookie（带签名）
-async function generateAuthCookie(
-  username?: string,
-  password?: string,
-  includePassword = false
-): Promise<string> {
+async function generateAuthCookie(username: string): Promise<string> {
   const authData: any = {};
 
-  // 只在需要时包含 password
-  if (includePassword && password) {
-    authData.password = password;
-  }
-
-  if (username && process.env.PASSWORD) {
+  if (process.env.PASSWORD) {
     authData.username = username;
     // 使用密码作为密钥对用户名进行签名
     const signature = await generateSignature(username, process.env.PASSWORD);
@@ -127,19 +119,25 @@ export async function POST(req: NextRequest) {
 
       // 验证成功，设置认证cookie
       const response = NextResponse.json({ ok: true });
-      const cookieValue = await generateAuthCookie(undefined, password, true); // localstorage 模式包含 password
+      const role: SessionRole =
+        password === envPassword
+          ? 'owner'
+          : password === process.env.PASSWORD_ELDER
+          ? 'elder'
+          : 'guest';
       const expires = new Date();
       // 长辈密码登入一次就一直有效（浏览器 cookie 上限约 400 天），其他 7 天过期
-      const elder =
-        !!process.env.PASSWORD_ELDER && password === process.env.PASSWORD_ELDER;
-      expires.setDate(expires.getDate() + (elder ? 400 : 7));
+      expires.setDate(expires.getDate() + (role === 'elder' ? 400 : 7));
+      // cookie 只放签过章的凭证，不放密码
+      const token = await createSessionToken(role, expires.getTime());
+      const cookieValue = encodeURIComponent(JSON.stringify({ token }));
 
       response.cookies.set('auth', cookieValue, {
         path: '/',
         expires,
         sameSite: 'lax', // 改为 lax 以支持 PWA
-        httpOnly: false, // PWA 需要客户端可访问
-        secure: false, // 根据协议自动设置
+        httpOnly: true, // 前端不需要读，别让脚本拿得到
+        secure: isHttps(req),
       });
 
       return response;
@@ -162,7 +160,7 @@ export async function POST(req: NextRequest) {
     ) {
       // 验证成功，设置认证cookie
       const response = NextResponse.json({ ok: true });
-      const cookieValue = await generateAuthCookie(username, password, false); // 数据库模式不包含 password
+      const cookieValue = await generateAuthCookie(username);
       const expires = new Date();
       expires.setDate(expires.getDate() + 7); // 7天过期
 
@@ -171,7 +169,7 @@ export async function POST(req: NextRequest) {
         expires,
         sameSite: 'lax', // 改为 lax 以支持 PWA
         httpOnly: false, // PWA 需要客户端可访问
-        secure: false, // 根据协议自动设置
+        secure: isHttps(req),
       });
 
       return response;
@@ -197,7 +195,7 @@ export async function POST(req: NextRequest) {
 
       // 验证成功，设置认证cookie
       const response = NextResponse.json({ ok: true });
-      const cookieValue = await generateAuthCookie(username, password, false); // 数据库模式不包含 password
+      const cookieValue = await generateAuthCookie(username);
       const expires = new Date();
       expires.setDate(expires.getDate() + 7); // 7天过期
 
@@ -206,7 +204,7 @@ export async function POST(req: NextRequest) {
         expires,
         sameSite: 'lax', // 改为 lax 以支持 PWA
         httpOnly: false, // PWA 需要客户端可访问
-        secure: false, // 根据协议自动设置
+        secure: isHttps(req),
       });
 
       return response;

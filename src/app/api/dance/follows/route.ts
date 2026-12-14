@@ -71,7 +71,7 @@ async function elderState() {
 }
 
 export async function GET(req: NextRequest) {
-  return json(isElderRequest(req) ? await elderState() : await state());
+  return json((await isElderRequest(req)) ? await elderState() : await state());
 }
 
 /** body: { op: 'add' | 'rm', type, id, name } */
@@ -88,7 +88,7 @@ export async function POST(req: NextRequest) {
     return json({ error: '格式错误' }, 400);
   }
 
-  if (isElderRequest(req)) {
+  if (await isElderRequest(req)) {
     try {
       const error = await updateElderFollows((d) => {
         const has = d.dance.some((f) => f.id === follow.id);

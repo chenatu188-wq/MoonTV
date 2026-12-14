@@ -40,7 +40,7 @@ export async function GET(req: NextRequest) {
     }).then(readElderFollows, () => state);
   }
 
-  const elder = isElderRequest(req);
+  const elder = await isElderRequest(req);
   const view = filterFbData(data, listFbPending(), (page) =>
     elder ? hasFbPage(state.fb, page) : !hasFbPage(state.fbElderOnly, page)
   );
