@@ -1,5 +1,5 @@
 /**
- * 访客密码：给朋友用的第二组登入密码，四位数字，定期自动换。
+ * 访客密码：给朋友用的第二组登入密码，六位数字，定期自动换。
  *
  * 网站没有资料库，所以密码不是「产生后存起来」，而是用主密码和「现在是第几期」算出来的：
  * 同一期怎么算都是同一组，换期就自动变成另一组，旧的当场失效（已经登入的访客也会被登出，
@@ -27,7 +27,7 @@ export function guestPeriod(
   return { index, expiresAt: (index + 1) * len };
 }
 
-/** 算出某一期的四位数密码 */
+/** 算出某一期的六位数密码 */
 export async function guestCodeFor(
   secret: string,
   index: number
@@ -41,11 +41,11 @@ export async function guestCodeFor(
     ['sign']
   );
   const sig = new Uint8Array(
-    await crypto.subtle.sign('HMAC', key, enc.encode(`guest-pass:${index}`))
+    await crypto.subtle.sign('HMAC', key, enc.encode(`guest-pass-6:${index}`))
   );
-  // 取前 4 个位元组当成一个整数，再取后四位
+  // 取前 4 个位元组当成一个整数，再取后六位
   const n = ((sig[0] << 24) | (sig[1] << 16) | (sig[2] << 8) | sig[3]) >>> 0;
-  return String(n % 10000).padStart(4, '0');
+  return String(n % 1000000).padStart(6, '0');
 }
 
 export interface GuestPass {
@@ -68,7 +68,7 @@ export async function currentGuestPass(
 }
 
 /**
- * 登入失败的次数限制。四位数只有一万种组合，不限制的话几分钟就能试完。
+ * 登入失败的次数限制。六位数有一百万种组合，不限制的话几小时就能试完。
  * 同一个 IP 15 分钟内错 8 次就锁到这 15 分钟结束；全站一小时内错超过 200 次，
  * 剩下的时间只收主密码（挡用很多 IP 分散来试的）。
  * 记在记忆体里，重新部署会归零。
