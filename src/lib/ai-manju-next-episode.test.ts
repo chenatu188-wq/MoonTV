@@ -59,6 +59,14 @@ describe('spanOf', () => {
 });
 
 describe('nextEpisodeOf', () => {
+  it('同频道找不到时，anyChannel 才接别的频道', () => {
+    const other = 'https://www.youtube.com/channel/UCbbbbbbbbbbbbbbbbbbbbbb';
+    const hits = [hit('x', '意外荒岛 第19集', { channelUrl: other })];
+    expect(nextEpisodeOf(cur('意外荒岛 第18集'), hits)).toBeNull();
+    expect(nextEpisodeOf(cur('意外荒岛 第18集'), hits, true)?.videoId).toBe(
+      'x'
+    );
+  });
   it('第 18 集接第 19 集', () => {
     const hits = [
       hit('e20', '意外荒岛 第20集'),
