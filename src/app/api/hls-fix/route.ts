@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 
 import { fixPlaylist } from '@/lib/hls-disguise';
+import { publicResource } from '@/lib/public-resource';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -34,13 +35,9 @@ export async function GET(req: NextRequest) {
     return new NextResponse('bad url', { status: 400 });
   }
   try {
-    const r = await fetch(target, {
-      headers: { 'User-Agent': req.headers.get('user-agent') ?? 'Mozilla/5.0' },
-      cache: 'no-store',
-      signal: AbortSignal.timeout(15_000),
-    });
-    if (!r.ok) return new NextResponse(null, { status: r.status });
-    const text = await r.text();
+    const r = await publicResource(target.toString());
+    if (r.status !== 200) return new NextResponse(null, { status: 502 });
+    const text = r.body.toString('utf8');
     if (text.length > 5_000_000 || !text.includes('#EXTM3U')) {
       return new NextResponse('not m3u8', { status: 422 });
     }

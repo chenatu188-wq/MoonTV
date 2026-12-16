@@ -1,59 +1,35 @@
 import { NextResponse } from 'next/server';
 
-export const runtime = 'edge';
+import { publicResource, rasterImage } from '@/lib/public-resource';
+export const runtime = 'nodejs';
 
-// OrionTV 兼容接口
 export async function GET(request: Request) {
-  const { searchParams } = new URL(request.url);
-  const imageUrl = searchParams.get('url');
-
-  if (!imageUrl) {
+  const url = new URL(request.url).searchParams.get('url');
+  if (!url)
     return NextResponse.json({ error: 'Missing image URL' }, { status: 400 });
-  }
-
   try {
-    const imageResponse = await fetch(imageUrl, {
+    const result = await publicResource(url);
+    if (
+      result.status !== 200 ||
+      !rasterImage(result.body, result.contentType)
+    ) {
+      return NextResponse.json(
+        { error: 'Invalid upstream image' },
+        { status: 422 }
+      );
+    }
+    return new Response(new Uint8Array(result.body), {
       headers: {
-        Referer: 'https://movie.douban.com/',
-        'User-Agent':
-          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36',
+        'Content-Type': result.contentType.split(';')[0],
+        'Cache-Control': 'private, max-age=3600',
+        'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy': "default-src 'none'; sandbox",
       },
     });
-
-    if (!imageResponse.ok) {
-      return NextResponse.json(
-        { error: imageResponse.statusText },
-        { status: imageResponse.status }
-      );
-    }
-
-    const contentType = imageResponse.headers.get('content-type');
-
-    if (!imageResponse.body) {
-      return NextResponse.json(
-        { error: 'Image response has no body' },
-        { status: 500 }
-      );
-    }
-
-    // 创建响应头
-    const headers = new Headers();
-    if (contentType) {
-      headers.set('Content-Type', contentType);
-    }
-
-    // 设置缓存头（可选）
-    headers.set('Cache-Control', 'public, max-age=15720000'); // 缓存半年
-
-    // 直接返回图片流
-    return new Response(imageResponse.body, {
-      status: 200,
-      headers,
-    });
-  } catch (error) {
+  } catch {
     return NextResponse.json(
-      { error: 'Error fetching image' },
-      { status: 500 }
+      { error: 'Upstream unavailable or blocked' },
+      { status: 400 }
     );
   }
 }

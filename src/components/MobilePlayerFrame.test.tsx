@@ -9,7 +9,11 @@ it('影片仍在載入時，允許手機使用者手動開始播放', () => {
   const video = document.createElement('video');
   const play = jest.spyOn(video, 'play').mockResolvedValue(undefined);
   const playerRef = { current: { video } as Artplayer };
-  render(<MobilePlayerFrame playerRef={playerRef} streamKey='test' loading />);
+  render(
+    <MobilePlayerFrame playerRef={playerRef} streamKey='test' loading>
+      {null}
+    </MobilePlayerFrame>
+  );
   expect(screen.getByRole('button', { name: '快進 10 秒' })).toBeDisabled();
   fireEvent.click(screen.getByRole('button', { name: '播放' }));
   expect(play).toHaveBeenCalledTimes(1);
