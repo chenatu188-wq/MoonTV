@@ -1857,19 +1857,19 @@ function PlayPageClient() {
             },
           },
           {
-            name: 'skip30s',
+            name: 'skip20s',
             position: 'right',
             index: 11,
-            html: '<span class="art-icon" style="padding: 0 8px; font-size: 13px; font-weight: 600;">跳過</span>',
-            tooltip: '跳過 30 秒（片頭/廣告）',
+            html: '<span class="art-icon" style="padding: 0 8px; font-size: 13px; font-weight: 600;">跳過 20s</span>',
+            tooltip: '跳過 20 秒（片頭/廣告）',
             click: function () {
               if (artPlayerRef.current) {
                 const dur = artPlayerRef.current.duration || 0;
                 artPlayerRef.current.currentTime = Math.min(
                   dur - 1,
-                  artPlayerRef.current.currentTime + 30
+                  artPlayerRef.current.currentTime + 20
                 );
-                artPlayerRef.current.notice.show = '跳過 30 秒';
+                artPlayerRef.current.notice.show = '跳過 20 秒';
               }
             },
           },
