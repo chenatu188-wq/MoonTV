@@ -20,3 +20,21 @@ export function toSimplifiedFull(text: string): string {
   for (const ch of Array.from(text)) out += MAP.get(ch) ?? ch;
   return out;
 }
+
+// 反查（简 → 繁）：只收对得回唯一一个繁体字的；「干」对乾／幹／干这种有歧义的不转
+const REVERSE = new Map<string, string>();
+const AMBIGUOUS = new Set<string>();
+MAP.forEach((s, t) => {
+  if (s === t || AMBIGUOUS.has(s)) return;
+  if (REVERSE.has(s)) {
+    REVERSE.delete(s);
+    AMBIGUOUS.add(s);
+  } else REVERSE.set(s, t);
+});
+
+/** 粗略转繁体，只给搜寻多搜一种写法用；有歧义的字维持原样 */
+export function toTraditionalRough(text: string): string {
+  let out = '';
+  for (const ch of Array.from(text)) out += REVERSE.get(ch) ?? ch;
+  return out;
+}

@@ -54,14 +54,17 @@ export function nextQuery(series: string, title: string): string {
 }
 
 /**
- * 现在播的这支的下一支，找不到回 null。只看同频道、片名吻合的：
+ * 现在播的这支的下一支，找不到回 null。只看片名吻合的；
+ * anyChannel 为 false（预设）只看同频道，true 时别的频道也算（同频道找不到时的退路，
+ * 例如续集换了频道发、或被别人搬运）：
  * - 有集数（单集或合集）：同一季里开头集数比现在结尾大的最小那支（缺集就跳到有的）；
  *   这季没有了就接下一季最前面那支
  * - 整季一支：下一季最前面那支
  */
 export function nextEpisodeOf(
   current: { videoId: string; title: string; channelUrl: string },
-  hits: SearchHit[]
+  hits: SearchHit[],
+  anyChannel = false
 ): SearchHit | null {
   const cur = spanOf(current.title);
   const channel = channelOf(current.channelUrl);
@@ -70,7 +73,7 @@ export function nextEpisodeOf(
       (h) =>
         h.match &&
         h.videoId !== current.videoId &&
-        channelOf(h.channelUrl) === channel
+        (anyChannel || channelOf(h.channelUrl) === channel)
     )
     .map((h) => ({ h, span: spanOf(h.title) }));
   const first = (list: typeof pool) =>

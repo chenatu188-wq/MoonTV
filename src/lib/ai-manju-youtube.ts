@@ -351,7 +351,7 @@ export async function searchChannel(
   return out;
 }
 
-async function searchAllOnce(query: string, sp?: string): Promise<YtVideo[]> {
+async function searchAllOnce(query: string, sp?: string): Promise<any> {
   const res = await fetch(
     `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}${
       sp ? `&sp=${encodeURIComponent(sp)}` : ''
@@ -366,18 +366,56 @@ async function searchAllOnce(query: string, sp?: string): Promise<YtVideo[]> {
     await res.text()
   );
   if (!m) throw new Error('YouTube 没有回传搜寻结果（可能被挡）');
-  return parseVideos(JSON.parse(m[1]));
+  return JSON.parse(m[1]);
 }
 
-/** 全 YouTube 搜寻。YouTube 偶尔会回空页或被挡一下，失败就隔半秒再试一次 */
+/** 搜寻结果的下一页（一页约 20 支） */
+async function searchMore(continuation: string): Promise<any> {
+  const res = await fetch(
+    'https://www.youtube.com/youtubei/v1/search?prettyPrint=false',
+    {
+      method: 'POST',
+      headers: { ...YT_HEADERS, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ context: CONTEXT, continuation }),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(15_000),
+    }
+  );
+  if (!res.ok) throw new Error(`YouTube 回应 HTTP ${res.status}`);
+  return res.json();
+}
+
+/**
+ * 全 YouTube 搜寻。YouTube 偶尔会回空页或被挡一下，失败就隔半秒再试一次。
+ * pages > 1 时往下翻页（第一页只有约 20 支，冷门的集数常常在后面）；
+ * 翻页失败就回已经拿到的。
+ */
 export async function searchAll(
   query: string,
-  sp?: string
+  sp?: string,
+  pages = 1
 ): Promise<YtVideo[]> {
+  let data: any;
   try {
-    return await searchAllOnce(query, sp);
+    data = await searchAllOnce(query, sp);
   } catch {
     await new Promise((r) => setTimeout(r, 500));
-    return searchAllOnce(query, sp);
+    data = await searchAllOnce(query, sp);
   }
+  const out = parseVideos(data);
+  const seen = new Set(out.map((v) => v.videoId));
+  for (let page = 1; page < pages; page++) {
+    const token = nextToken(data);
+    if (!token) break;
+    try {
+      data = await searchMore(token);
+    } catch {
+      break;
+    }
+    const more = parseVideos(data).filter((v) => !seen.has(v.videoId));
+    if (more.length === 0) break;
+    more.forEach((v) => seen.add(v.videoId));
+    out.push(...more);
+  }
+  return out;
 }

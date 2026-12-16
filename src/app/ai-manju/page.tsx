@@ -533,9 +533,10 @@ function AiManjuClient() {
   }, [input, adding, addFollow]);
 
   // ── 搜寻栏贴 YouTube 网址：影片直接播、频道直接追踪 ──
-  const [pasteMsg, setPasteMsg] = useState<{ ok: boolean; text: string } | null>(
-    null
-  );
+  const [pasteMsg, setPasteMsg] = useState<{
+    ok: boolean;
+    text: string;
+  } | null>(null);
   const openPastedVideo = useCallback((videoId: string) => {
     setPasteMsg(null);
     setPlaying({
@@ -580,10 +581,16 @@ function AiManjuClient() {
     async (raw: string) => {
       setPasteMsg({ ok: true, text: '正在查这个频道…' });
       try {
-        const r = await fetch(`/api/ai-manju/resolve?q=${encodeURIComponent(raw)}`);
+        const r = await fetch(
+          `/api/ai-manju/resolve?q=${encodeURIComponent(raw)}`
+        );
         const body = await r.json();
         if (!r.ok) throw new Error(body.error || `HTTP ${r.status}`);
-        const err = addFollow({ type: body.type, id: body.id, name: body.name });
+        const err = addFollow({
+          type: body.type,
+          id: body.id,
+          name: body.name,
+        });
         if (err) throw new Error(err);
         setQuery('');
         setPasteMsg({
@@ -972,6 +979,7 @@ function AiManjuClient() {
     if (!playing || !playingSeries) return;
     const cur = playing;
     let cancelled = false;
+    const pool: SearchHit[] = [];
     const find = async (q: string) => {
       const r = await fetch(
         `/api/ai-manju/search?q=${encodeURIComponent(q.slice(0, 80))}${
@@ -980,16 +988,17 @@ function AiManjuClient() {
       );
       if (!r.ok) return null;
       const d = await r.json();
-      return nextEpisodeOf(
-        cur,
-        (Array.isArray(d.videos) ? d.videos : []) as SearchHit[]
-      ) as (SearchHit & AiManjuVideo) | null;
+      const hits = (Array.isArray(d.videos) ? d.videos : []) as SearchHit[];
+      pool.push(...hits);
+      return nextEpisodeOf(cur, hits) as (SearchHit & AiManjuVideo) | null;
     };
     (async () => {
-      // 先直接搜「剧名 第19集」「剧名 第3季」，集数多的剧整部搜寻常常搜不到后面的
+      // 先直接搜「剧名 第19集」「剧名 第3季」，集数多的剧整部搜寻常常搜不到后面的；
+      // 同频道都没有，才从两次搜到的结果里接别的频道（续集换频道发、或被搬运）
       const ep =
         (await find(nextQuery(playingSeries, cur.title)).catch(() => null)) ??
-        (await find(playingSeries).catch(() => null));
+        (await find(playingSeries).catch(() => null)) ??
+        (nextEpisodeOf(cur, pool, true) as (SearchHit & AiManjuVideo) | null);
       if (!cancelled) setNextEp({ of: cur.videoId, ep });
     })();
     return () => {
@@ -1980,7 +1989,12 @@ function AiManjuClient() {
                         {nextEp?.of !== playing.videoId
                           ? '找下一集…'
                           : upNext
-                          ? `下一集：${spanLabel(spanOf(upNext.title))} ⏭`
+                          ? `下一集：${spanLabel(spanOf(upNext.title))}${
+                              channelIdOf(upNext.channelUrl) !==
+                              playingChannelId
+                                ? `（${upNext.channel || '别的频道'}）`
+                                : ''
+                            } ⏭`
                           : '没找到下一集'}
                       </button>
                       <button

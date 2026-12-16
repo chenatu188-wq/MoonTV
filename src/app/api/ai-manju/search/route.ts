@@ -2,8 +2,13 @@ import { NextRequest, NextResponse } from 'next/server';
 
 import { episodeOf, seasonOf } from '@/lib/ai-manju-series';
 import { AI_MANJU_SOURCES, CHANNEL_ID_RE } from '@/lib/ai-manju-sources';
-import { searchAll, searchChannel, YtVideo } from '@/lib/ai-manju-youtube';
-import { toSimplifiedFull } from '@/lib/t2s-table';
+import {
+  listSource,
+  searchAll,
+  searchChannel,
+  YtVideo,
+} from '@/lib/ai-manju-youtube';
+import { toSimplifiedFull, toTraditionalRough } from '@/lib/t2s-table';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -38,33 +43,58 @@ function coreOf(title: string): string {
 }
 
 /**
- * 搜一部剧。带 channel 时会同时在那个频道内搜，
- * 这样同一个频道发的各季会被找齐（全站搜寻常常只回最热门的几季）。
+ * 搜一部剧。带 channel 时会同时在那个频道内搜、并看它最新上传的影片，
+ * 这样同一个频道发的各季会被找齐、刚上传的新集也不会漏
+ * （全站搜寻常常只回最热门的几季，新集热度低排不上来）。
+ * 全站搜寻繁简各搜一次、往下多翻几页：YouTube 标题繁简都有，第一页只有约 20 支。
  */
 async function search(q: string, channel: string | null) {
   const core = coreOf(q);
   // 搜寻用不含季数的剧名，才找得到所有季
   const query =
     q.replace(/[:：]?第[一二三四五六七八九十\d]+季.*$/, '').trim() || q;
+  const simplified = toSimplifiedFull(query);
+  const other = simplified === query ? toTraditionalRough(query) : simplified;
+  const isMatch = (title: string) =>
+    core.length >= 3 && norm(title).includes(core);
 
-  const [inChannel, all] = await Promise.all([
+  const [inChannel, latest, all, allOther] = await Promise.all([
     channel
       ? searchChannel(channel, query).catch(() => [])
       : Promise.resolve([]),
-    searchAll(query).catch((e) => {
+    channel
+      ? listSource('channel', channel, '')
+          .then((p) => p.videos.filter((v) => isMatch(v.title)))
+          .catch(() => [])
+      : Promise.resolve([]),
+    searchAll(query, undefined, 3).catch((e) => {
       if (!channel) throw e;
       return [];
     }),
+    other !== query
+      ? searchAll(other, undefined, 2).catch(() => [])
+      : Promise.resolve([]),
   ]);
+
+  // 频道最新影片的卡片不带频道名，借其他结果里同频道的名字
+  const channelName =
+    [...inChannel, ...all, ...allOther].find(
+      (v) => v.channelId === channel && v.channel
+    )?.channel ?? '';
+  const latestNamed = latest.map((v) => ({
+    ...v,
+    channel: v.channel || channelName,
+    sourceName: v.sourceName || channelName,
+  }));
 
   const seen = new Set<string>();
   const out: AiManjuSearchVideo[] = [];
-  for (const v of [...inChannel, ...all]) {
+  for (const v of [...inChannel, ...latestNamed, ...all, ...allOther]) {
     if (seen.has(v.videoId)) continue;
     seen.add(v.videoId);
     out.push({
       ...v,
-      match: core.length >= 3 && norm(v.title).includes(core),
+      match: isMatch(v.title),
       season: seasonOf(v.title),
       episode: episodeOf(v.title),
     });
