@@ -48,6 +48,9 @@ export default function SourceRankStrip({
   onMore,
   playHref,
   starLater = false,
+  carryToPlay = false,
+  initialTab = 'latest',
+  currentKey,
 }: {
   title: string;
   query: string;
@@ -66,9 +69,17 @@ export default function SourceRankStrip({
   playHref: (it: RankItem) => string;
   /** 每格右上角放 ☆，收藏起来日后再看 */
   starLater?: boolean;
+  /**
+   * 点进播放页时把「哪个榜、哪个分页」带过去（rank、rtab 参数），
+   * 播放页下方才能再列出同一个榜，看完一支直接点下一支
+   */
+  carryToPlay?: boolean;
+  initialTab?: 'latest' | 'hot';
+  /** 播放页用：正在播的那支（source-id），标「播放中」、点了不动 */
+  currentKey?: string;
 }) {
   const router = useRouter();
-  const [tab, setTab] = useState<'latest' | 'hot'>('latest');
+  const [tab, setTab] = useState<'latest' | 'hot'>(initialTab);
   const [ranks, setRanks] = useState<{
     latest: RankItem[];
     hot: RankItem[];
@@ -94,7 +105,7 @@ export default function SourceRankStrip({
     let stale = false; // 切到別的範圍後，舊範圍晚到的結果不要蓋上來
     setRanks(null);
     setDone(false);
-    setTab('latest');
+    setTab(initialTab);
     fetch(`${endpoint}?${query}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
@@ -106,6 +117,8 @@ export default function SourceRankStrip({
     return () => {
       stale = true;
     };
+    // initialTab 只在第一次载入用，之后切分页不要重抓
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [endpoint, query, enabled, near]);
 
   if (!ranks || ranks.latest.length === 0) {
@@ -121,6 +134,10 @@ export default function SourceRankStrip({
     );
   }
   const items = ranks[tab];
+  const hrefOf = (it: RankItem) =>
+    carryToPlay
+      ? `${playHref(it)}&rank=${encodeURIComponent(query)}&rtab=${tab}`
+      : playHref(it);
 
   return (
     <div ref={ref} data-rank-strip={query}>
@@ -164,57 +181,77 @@ export default function SourceRankStrip({
         resetKey={`${query}:${tab}:${items.length}`}
         arrowTop={portrait ? '4.5rem' : '2.75rem'}
       >
-        {items.map((it, i) => (
-          <a
-            key={`${it.source}-${it.id}`}
-            href={playHref(it)}
-            onClick={(e) => takeOverClick(e) && router.push(playHref(it))}
-            className={`group shrink-0 text-left ${portrait ? 'w-28' : 'w-44'}`}
-            data-rank
-          >
-            <div
-              className={`relative overflow-hidden rounded-lg bg-gray-200 dark:bg-gray-800 ${
-                portrait ? 'aspect-[5/7]' : 'aspect-video'
-              }`}
+        {items.map((it, i) => {
+          const isCurrent = currentKey === `${it.source}-${it.id}`;
+          return (
+            <a
+              key={`${it.source}-${it.id}`}
+              href={hrefOf(it)}
+              onClick={(e) => {
+                if (isCurrent) {
+                  e.preventDefault();
+                  return;
+                }
+                if (!takeOverClick(e)) return;
+                // 在播放页里换片要整页重载，播放器才会重建（router.push 不会 unmount）
+                if (currentKey !== undefined) window.location.href = hrefOf(it);
+                else router.push(hrefOf(it));
+              }}
+              className={`group shrink-0 text-left ${
+                portrait ? 'w-28' : 'w-44'
+              } ${isCurrent ? 'cursor-default' : ''}`}
+              aria-current={isCurrent || undefined}
+              data-rank
             >
-              {it.poster && (
-                <img
-                  src={it.poster}
-                  alt={it.title}
-                  loading='lazy'
-                  referrerPolicy='no-referrer'
-                  className='h-full w-full object-cover transition-transform duration-300 group-hover:scale-105'
-                />
-              )}
-              <span className='absolute left-0 top-0 rounded-br-lg bg-rose-500 px-1.5 py-0.5 text-xs font-bold text-white'>
-                {tab === 'latest' ? shortDate(it.added) : i + 1}
-              </span>
-              {starLater && (
-                <StarLaterButton
-                  source={it.source}
-                  id={it.id}
-                  title={it.title}
-                  poster={it.poster}
-                  sourceName={it.source_name}
-                  year={it.year}
-                  query={it.title}
-                  className='right-1 top-1'
-                />
-              )}
-            </div>
-            <div className='mt-1 line-clamp-2 text-xs font-medium text-gray-900 dark:text-gray-100'>
-              {it.title}
-            </div>
-            <div className='truncate text-xs text-gray-500 dark:text-gray-400'>
-              {[
-                tab === 'hot' && it.hits ? `${it.hits} 次點擊` : '',
-                showSource ? it.source_name : '',
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-            </div>
-          </a>
-        ))}
+              <div
+                className={`relative overflow-hidden rounded-lg bg-gray-200 dark:bg-gray-800 ${
+                  portrait ? 'aspect-[5/7]' : 'aspect-video'
+                } ${isCurrent ? 'ring-2 ring-green-500' : ''}`}
+              >
+                {it.poster && (
+                  <img
+                    src={it.poster}
+                    alt={it.title}
+                    loading='lazy'
+                    referrerPolicy='no-referrer'
+                    className='h-full w-full object-cover transition-transform duration-300 group-hover:scale-105'
+                  />
+                )}
+                <span className='absolute left-0 top-0 rounded-br-lg bg-rose-500 px-1.5 py-0.5 text-xs font-bold text-white'>
+                  {tab === 'latest' ? shortDate(it.added) : i + 1}
+                </span>
+                {isCurrent && (
+                  <span className='absolute bottom-1 left-1 rounded bg-green-500 px-1.5 py-0.5 text-[10px] text-white'>
+                    播放中
+                  </span>
+                )}
+                {starLater && (
+                  <StarLaterButton
+                    source={it.source}
+                    id={it.id}
+                    title={it.title}
+                    poster={it.poster}
+                    sourceName={it.source_name}
+                    year={it.year}
+                    query={it.title}
+                    className='right-1 top-1'
+                  />
+                )}
+              </div>
+              <div className='mt-1 line-clamp-2 text-xs font-medium text-gray-900 dark:text-gray-100'>
+                {it.title}
+              </div>
+              <div className='truncate text-xs text-gray-500 dark:text-gray-400'>
+                {[
+                  tab === 'hot' && it.hits ? `${it.hits} 次點擊` : '',
+                  showSource ? it.source_name : '',
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </div>
+            </a>
+          );
+        })}
       </HScroll>
     </div>
   );

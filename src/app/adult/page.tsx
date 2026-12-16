@@ -450,6 +450,7 @@ function AdultClient() {
               latestHint='各來源最近上架的，點了直接播'
               playHref={playRank}
               starLater
+              carryToPlay
             />
 
             {/* 各片源一列：最新上架／熱門。捲到才載入，先顯示幾個再按鈕展開 */}
@@ -469,6 +470,7 @@ function AdultClient() {
                   browseRef.current?.scrollIntoView({ behavior: 'smooth' });
                 }}
                 playHref={playRank}
+                carryToPlay
               />
             ))}
             {sourceRows < regionedSources.length && (

@@ -34,6 +34,7 @@ import { ensureVideoSource } from '@/lib/video-source';
 import EpisodeSelector from '@/components/EpisodeSelector';
 import MobilePlayerFrame from '@/components/MobilePlayerFrame';
 import PageLayout from '@/components/PageLayout';
+import SourceRankStrip, { RankItem } from '@/components/SourceRankStrip';
 import StarLaterButton from '@/components/StarLaterButton';
 import VideoCard from '@/components/VideoCard';
 
@@ -235,6 +236,15 @@ function PlayPageClient() {
   // 依賴改成字串值，避免 useSearchParams() 物件 reference 不穩定造成重複 fetch
   const stitleKey = (searchParams.get('stitle') || '').trim();
   const isAdultSearch = searchParams.get('adult') === '1';
+  // 从彩虹频道的排行榜点进来的：下方再列同一个榜，看完一支直接点下一支
+  const rankQuery = isAdultSearch ? searchParams.get('rank') || '' : '';
+  const rankTab = searchParams.get('rtab') === 'hot' ? 'hot' : 'latest';
+  const rankPlayHref = (it: RankItem) =>
+    `/play?source=${encodeURIComponent(it.source)}&id=${encodeURIComponent(
+      it.id
+    )}&title=${encodeURIComponent(it.title)}&stitle=${encodeURIComponent(
+      it.title
+    )}&adult=1`;
   useEffect(() => {
     if (!stitleKey) return;
     let cancelled = false;
@@ -2399,6 +2409,23 @@ function PlayPageClient() {
             </div>
           </div>
         </div>
+
+        {/* 從排行榜點進來的：同一個榜的其他影片 */}
+        {rankQuery && (
+          <div className='mt-6 mb-2'>
+            <SourceRankStrip
+              title='排行榜'
+              query={rankQuery}
+              enabled
+              latestHint='同一個榜的其他影片，點了直接播'
+              playHref={rankPlayHref}
+              starLater
+              carryToPlay
+              initialTab={rankTab}
+              currentKey={`${currentSource}-${currentId}`}
+            />
+          </div>
+        )}
 
         {/* 其他搜尋結果 — 同一搜尋詞的其他影片，免回搜尋頁 */}
         {relatedResults.length > 1 && (
