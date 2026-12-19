@@ -125,6 +125,8 @@ const STUDIO_TAGS_KEY = 'moontv_studio_tags_v1';
 const STUDIO_FAVS_KEY = 'moontv_studio_favs_v1';
 const KEYWORDS_KEY = 'moontv_keywords_v1';
 const ACTRESSES_KEY = 'moontv_actresses_v1';
+/** 这台装置自己加过的关键字已经补送到共用清单了 */
+const KEYWORDS_SEEDED_KEY = 'moontv_keywords_seeded_v1';
 
 const ls = {
   get: (key: string) => {
@@ -255,11 +257,30 @@ export default function StudioQuickSearchPanel({
     });
   };
 
+  // 自己加的关键字同步到全站共用清单（lib/adult-keywords.ts），浏览器资料被清掉也不会不见
+  const postKeywords = (op: 'add' | 'rm', kws: string[]) =>
+    kws.length
+      ? fetch('/api/adult/keywords', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ op, keywords: kws }),
+        }).then((r) => r.ok)
+      : Promise.resolve(true);
+
+  const pushKeywordChanges = (prev: string[], next: string[]) => {
+    const custom = (k: string) => !KEYWORDS_DEFAULT.includes(k);
+    const added = next.filter((k) => custom(k) && !prev.includes(k));
+    const removed = prev.filter((k) => custom(k) && !next.includes(k));
+    void postKeywords('add', added).catch(() => undefined);
+    void postKeywords('rm', removed).catch(() => undefined);
+  };
+
   const saveRecommendationPreferences = (
     tags: StudioTag[],
     favs: Set<string>,
     kws: string[]
   ) => {
+    pushKeywordChanges(keywords, kws);
     saveStudioTags(tags);
     saveStudioFavs(favs);
     saveKeywords(kws);
@@ -271,11 +292,17 @@ export default function StudioQuickSearchPanel({
   };
 
   useEffect(() => {
-    const localTags = mergeDefaults(loadStudioTags(), STUDIO_TAGS_DEFAULT, (t) =>
-      t.code
+    const localTags = mergeDefaults(
+      loadStudioTags(),
+      STUDIO_TAGS_DEFAULT,
+      (t) => t.code
     );
     const localFavs = loadStudioFavs();
-    const localKeywords = mergeDefaults(loadKeywords(), KEYWORDS_DEFAULT, (k) => k);
+    const localKeywords = mergeDefaults(
+      loadKeywords(),
+      KEYWORDS_DEFAULT,
+      (k) => k
+    );
 
     const loadAccountPreferences = async () => {
       try {
@@ -283,8 +310,10 @@ export default function StudioQuickSearchPanel({
         if (!response.ok) return;
         const saved = (await response.json()) as AccountPreferences | null;
         if (saved) {
-          const tags = mergeDefaults(saved.studioTags, STUDIO_TAGS_DEFAULT, (t) =>
-            t.code
+          const tags = mergeDefaults(
+            saved.studioTags,
+            STUDIO_TAGS_DEFAULT,
+            (t) => t.code
           );
           const favs = new Set(saved.studioFavs);
           const kws = mergeDefaults(saved.keywords, KEYWORDS_DEFAULT, (k) => k);
@@ -304,6 +333,44 @@ export default function StudioQuickSearchPanel({
     };
 
     void loadAccountPreferences();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // 读全站共用的关键字。第一次先把这台装置上自己加过的补送上去，之后以共用清单为准
+  useEffect(() => {
+    const loadSharedKeywords = async () => {
+      try {
+        const res = await fetch('/api/adult/keywords');
+        if (!res.ok) return;
+        const data = await res.json();
+        const shared: string[] = Array.isArray(data?.keywords)
+          ? data.keywords.filter((k: unknown) => typeof k === 'string')
+          : [];
+        const local = loadKeywords();
+        const custom = (k: string) => !KEYWORDS_DEFAULT.includes(k);
+        let base: string[];
+        if (ls.get(KEYWORDS_SEEDED_KEY) !== '1') {
+          const mine = local.filter((k) => custom(k) && !shared.includes(k));
+          if (!(await postKeywords('add', mine))) return;
+          ls.set(KEYWORDS_SEEDED_KEY, '1');
+          base = local;
+        } else {
+          // 别台装置移除的，这台也跟着拿掉
+          base = local.filter((k) => !custom(k) || shared.includes(k));
+        }
+        const merged = mergeDefaults(
+          [...base, ...shared.filter((k) => !base.includes(k))],
+          KEYWORDS_DEFAULT,
+          (k) => k
+        );
+        setKeywords(merged);
+        saveKeywords(merged);
+      } catch {
+        // 离线时沿用本机的
+      }
+    };
+    void loadSharedKeywords();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const toggleStudioFav = (code: string) => {
