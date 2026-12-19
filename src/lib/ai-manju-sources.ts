@@ -1868,6 +1868,63 @@ export const AI_MANJU_SOURCES: AiManjuSource[] = [
     group: 'mine',
     id: 'UCbjPD3omt6v5x-KhEfkd4kQ',
   },
+  // 2026-12-20 每週自動收進：使用者在網頁「管理追蹤」加的頻道（promote_ai.py）
+  {
+    key: 'UC1LMT1cKlr4LoQHCLcFgwlw',
+    name: '光影AI 漫劇',
+    type: 'channel',
+    group: 'mine',
+    id: 'UC1LMT1cKlr4LoQHCLcFgwlw',
+  },
+  {
+    key: 'UCtqUksINCG3a5pADXdcco6w',
+    name: '下饭沙雕剧场',
+    type: 'channel',
+    group: 'mine',
+    id: 'UCtqUksINCG3a5pADXdcco6w',
+  },
+  {
+    key: 'UCryAB_QP2abfJeHtBmq1Wjw',
+    name: '上頭短劇社BingeDrama',
+    type: 'channel',
+    group: 'mine',
+    id: 'UCryAB_QP2abfJeHtBmq1Wjw',
+  },
+  {
+    key: 'UC32_UJ3sNbL6g7CZFmtVCNQ',
+    name: '反转漫剧社 AI_Visuals_Daily',
+    type: 'channel',
+    group: 'mine',
+    id: 'UC32_UJ3sNbL6g7CZFmtVCNQ',
+  },
+  {
+    key: 'UCWDqSZqfaDi0M0lRA00csAg',
+    name: '蜜戀劇場',
+    type: 'channel',
+    group: 'mine',
+    id: 'UCWDqSZqfaDi0M0lRA00csAg',
+  },
+  {
+    key: 'UCuXpkgCbFhfCekDrAaKj-gA',
+    name: 'ToonShort-ko',
+    type: 'channel',
+    group: 'mine',
+    id: 'UCuXpkgCbFhfCekDrAaKj-gA',
+  },
+  {
+    key: 'UCpEcHAf4Rq6Up6bbJ71ksfA',
+    name: 'Anthony Martin',
+    type: 'channel',
+    group: 'mine',
+    id: 'UCpEcHAf4Rq6Up6bbJ71ksfA',
+  },
+  {
+    key: 'UCUlvo9grRkSxjgePZU-Mm8w',
+    name: '妖越多经越贵',
+    type: 'channel',
+    group: 'mine',
+    id: 'UCUlvo9grRkSxjgePZU-Mm8w',
+  },
 ];
 
 export function feedUrl(source: AiManjuSource): string {
