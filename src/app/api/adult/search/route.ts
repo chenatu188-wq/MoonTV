@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 
+import { aliasCodeQuery, titleHasCode } from '@/lib/adult-code-alias';
 import { filterDedicatedAdultSources } from '@/lib/adult-sources';
 import { toSimplified } from '@/lib/cn-converter';
 import { getCacheTime, getConfig } from '@/lib/config';
@@ -52,7 +53,7 @@ export async function GET(request: Request) {
 
   try {
     const seen = new Set<string>();
-    const dedupedResults = (await Promise.all(searchPromises))
+    let dedupedResults = (await Promise.all(searchPromises))
       .flat()
       .filter((r) => {
         const key = `${r.source}|${r.id}`;
@@ -60,6 +61,29 @@ export async function GET(request: Request) {
         seen.add(key);
         return true;
       });
+
+    // 常被打錯的番號（SNOS-523 其實是 SONE-523）：原番號一支都沒找到，就改搜別名，
+    // 只留標題真的有那個番號的，放在最前面
+    const aliasQuery = aliasCodeQuery(simplifiedQuery);
+    if (
+      aliasQuery &&
+      !dedupedResults.some((r) => titleHasCode(r.title, simplifiedQuery))
+    ) {
+      const aliasResults = (
+        await Promise.all(
+          allSites.map((site) => searchFromApi(site, aliasQuery))
+        )
+      )
+        .flat()
+        .filter((r) => titleHasCode(r.title, aliasQuery))
+        .filter((r) => {
+          const key = `${r.source}|${r.id}`;
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        });
+      dedupedResults = [...aliasResults, ...dedupedResults];
+    }
 
     const cacheTime = await getCacheTime();
     return NextResponse.json(
