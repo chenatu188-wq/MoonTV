@@ -1577,6 +1577,12 @@ function AiManjuClient() {
             if (m) setPlaying(m.video);
           }}
           onRemove={forgetHistory}
+          renderStar={(id) => {
+            const m = history.find((x) => x.id === id);
+            return m ? (
+              <CardFavStar video={m.video} className='left-1 top-1' />
+            ) : null;
+          }}
         />
 
         {/* 我的收藏：卡片按 ☆ 或播放器按标记的影片 */}
