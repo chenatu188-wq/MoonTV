@@ -10,7 +10,14 @@ export const CardFavContext = createContext<{
   toggle: (v: AiManjuVideo) => void;
 } | null>(null);
 
-export default function CardFavStar({ video }: { video: AiManjuVideo }) {
+export default function CardFavStar({
+  video,
+  className = 'right-1 top-1',
+}: {
+  video: AiManjuVideo;
+  /** 摆在缩图哪个角（右上角被占走时可改到左上角） */
+  className?: string;
+}) {
   const ctx = useContext(CardFavContext);
   if (!ctx) return null;
   const on = ctx.isFav(video.videoId);
@@ -25,7 +32,7 @@ export default function CardFavStar({ video }: { video: AiManjuVideo }) {
         e.stopPropagation();
         ctx.toggle(video);
       }}
-      className={`absolute right-1 top-1 z-10 flex h-7 w-7 items-center justify-center rounded-full text-base leading-none text-white ${
+      className={`absolute ${className} z-10 flex h-7 w-7 items-center justify-center rounded-full text-base leading-none text-white ${
         on ? 'bg-amber-500' : 'bg-black/60 hover:bg-amber-500'
       }`}
       data-card-fav

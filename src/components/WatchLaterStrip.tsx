@@ -29,6 +29,7 @@ export default function WatchLaterStrip({
   zeroBadge = '已标记',
   onPlay,
   onRemove,
+  renderStar,
 }: {
   items: WatchLaterCard[];
   title?: string;
@@ -39,6 +40,8 @@ export default function WatchLaterStrip({
   portrait?: boolean;
   onPlay: (id: string) => void;
   onRemove: (id: string) => void;
+  /** 缩图左上角额外放的按钮（例如 ☆ 收藏）；右上角是 × */
+  renderStar?: (id: string) => React.ReactNode;
 }) {
   if (items.length === 0) return null;
 
@@ -87,6 +90,7 @@ export default function WatchLaterStrip({
                     ? `看到 ${formatPosition(it.seconds)}`
                     : zeroBadge}
                 </span>
+                {renderStar?.(it.id)}
               </div>
               <div className='mt-1 line-clamp-2 text-xs font-medium text-gray-900 dark:text-gray-100'>
                 {it.title || '（无标题）'}
