@@ -1,8 +1,9 @@
-const BROKEN_LAJIAO_POSTER_RE = /^https?:\/\/fb\.lj260522\.top\//i;
+// 只針對已確認失效的圖床，保留日後更換的正常封面網址。
+const BROKEN_LAJIAO_POSTER_RE = /^https?:\/\/fb\.lj(?:260522|261214)\.top\//i;
 
 const LAJIAO_SOURCE_KEY = 'apilj.com';
 
-/** 辣椒仍回傳已失效的舊圖床；能辨識番號時，改用片商公開封面。 */
+/** 辣椒回傳已失效的圖床時，能辨識番號就改用片商公開封面。 */
 export function repairAdultPoster(
   source: string,
   title: string,
