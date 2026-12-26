@@ -1925,6 +1925,35 @@ export const AI_MANJU_SOURCES: AiManjuSource[] = [
     group: 'mine',
     id: 'UCUlvo9grRkSxjgePZU-Mm8w',
   },
+  // 2026-12-27 每週自動收進：使用者在網頁「管理追蹤」加的頻道（promote_ai.py）
+  {
+    key: 'UC6XRduDF4Acaeeva2fJLujg',
+    name: 'jjhaf',
+    type: 'channel',
+    group: 'mine',
+    id: 'UC6XRduDF4Acaeeva2fJLujg',
+  },
+  {
+    key: 'UC6iqXCZXXRKZjWxkOm5N2CQ',
+    name: '知歡劇場',
+    type: 'channel',
+    group: 'mine',
+    id: 'UC6iqXCZXXRKZjWxkOm5N2CQ',
+  },
+  {
+    key: 'UCYzN8wCB6JAmkxcZn00TZsA',
+    name: 'dfdhgjhgjfgg',
+    type: 'channel',
+    group: 'mine',
+    id: 'UCYzN8wCB6JAmkxcZn00TZsA',
+  },
+  {
+    key: 'UCGJWKihQk9YUt5GM2cWPs8g',
+    name: '小白追漫',
+    type: 'channel',
+    group: 'mine',
+    id: 'UCGJWKihQk9YUt5GM2cWPs8g',
+  },
 ];
 
 export function feedUrl(source: AiManjuSource): string {
