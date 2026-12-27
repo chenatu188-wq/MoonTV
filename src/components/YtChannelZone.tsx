@@ -94,9 +94,11 @@ async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
 
 const listUrl = (f: Follow, cont?: string | null) =>
   // v=2：让浏览器里修好 Shorts 前留下的「没有影片」快取失效
-  `/api/ai-manju/channel?v=2&type=${f.type}&id=${f.id}&name=${encodeURIComponent(
-    f.name
-  )}${cont ? `&cont=${encodeURIComponent(cont)}` : ''}`;
+  `/api/ai-manju/channel?v=2&type=${f.type}&id=${
+    f.id
+  }&name=${encodeURIComponent(f.name)}${
+    cont ? `&cont=${encodeURIComponent(cont)}` : ''
+  }`;
 
 /** 每张卡片旁的 ☆：不用进播放器就能加进最爱 */
 const FavoritesContext = createContext<{
@@ -372,7 +374,9 @@ function SearchResults({
       <div className='mb-2 flex flex-wrap items-center gap-2'>
         <h2 className='text-sm font-bold text-gray-900 dark:text-gray-100'>
           🔍 搜寻「{result.q}」
-          {!result.loading && !result.error && `（${result.videos.length} ${Z.unit}）`}
+          {!result.loading &&
+            !result.error &&
+            `（${result.videos.length} ${Z.unit}）`}
         </h2>
         {result.videos.length > 0 && (
           <button
@@ -885,7 +889,8 @@ export default function YtChannelZone({ zone: Z }: { zone: ZoneConfig }) {
         {
           videoId: curId,
           title: curTitle,
-          thumbnail: curThumb || `https://i.ytimg.com/vi/${curId}/hqdefault.jpg`,
+          thumbnail:
+            curThumb || `https://i.ytimg.com/vi/${curId}/hqdefault.jpg`,
           channel: curChannel,
           addedAt: Date.now(),
         },
@@ -914,372 +919,379 @@ export default function YtChannelZone({ zone: Z }: { zone: ZoneConfig }) {
 
   return (
     <ZoneContext.Provider value={Z}>
-    <FavoritesContext.Provider value={favContext}>
-      <PageLayout activePath={Z.path}>
-        <div className={`px-4 sm:px-10 py-4 sm:py-8 ${queue ? (Z.bigPlayer ? 'pb-[30rem]' : 'pb-72') : ''}`}>
-          <div className='mb-6 flex flex-wrap items-end justify-between gap-2'>
-            <div>
-              <h1 className='text-2xl font-bold text-gray-900 dark:text-gray-100'>
-                {Z.title}
-              </h1>
-              <p className='mt-1 text-sm text-gray-500 dark:text-gray-400'>
-                {Z.subtitle}
-              </p>
+      <FavoritesContext.Provider value={favContext}>
+        <PageLayout activePath={Z.path}>
+          <div
+            className={`px-4 sm:px-10 py-4 sm:py-8 ${
+              queue ? (Z.bigPlayer ? 'pb-[30rem]' : 'pb-72') : ''
+            }`}
+          >
+            <div className='mb-6 flex flex-wrap items-end justify-between gap-2'>
+              <div>
+                <h1 className='text-2xl font-bold text-gray-900 dark:text-gray-100'>
+                  {Z.title}
+                </h1>
+                <p className='mt-1 text-sm text-gray-500 dark:text-gray-400'>
+                  {Z.subtitle}
+                </p>
+              </div>
+              <button
+                onClick={() => setManageOpen(true)}
+                className='rounded-full bg-gray-900 px-4 py-1.5 text-sm text-white hover:bg-gray-700 dark:bg-white dark:text-gray-900 dark:hover:bg-gray-200'
+                data-music-manage
+              >
+                管理追踪（{follows?.length ?? 0}）
+              </button>
             </div>
-            <button
-              onClick={() => setManageOpen(true)}
-              className='rounded-full bg-gray-900 px-4 py-1.5 text-sm text-white hover:bg-gray-700 dark:bg-white dark:text-gray-900 dark:hover:bg-gray-200'
-              data-music-manage
+
+            <form
+              className='mb-6 flex gap-2'
+              onSubmit={(e) => {
+                e.preventDefault();
+                search();
+              }}
             >
-              管理追踪（{follows?.length ?? 0}）
-            </button>
+              <input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={`${Z.searchPlaceholder}，或贴 YouTube 影片／频道网址`}
+                className='min-w-0 flex-1 rounded-full border border-gray-300 bg-white px-4 py-2 text-sm text-gray-900 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100'
+                data-music-search
+              />
+              <button
+                type='submit'
+                disabled={!query.trim() || busy}
+                className='shrink-0 rounded-full bg-green-600 px-5 py-2 text-sm text-white hover:bg-green-500 disabled:opacity-50'
+              >
+                {pasted?.kind === 'video'
+                  ? '播放'
+                  : pasted?.kind === 'channel'
+                  ? '追踪'
+                  : '搜寻'}
+              </button>
+            </form>
+            {pasteMsg && (
+              <p
+                className={`-mt-4 mb-6 flex flex-wrap items-center gap-2 text-sm ${
+                  pasteMsg.error
+                    ? 'text-red-500'
+                    : 'text-gray-600 dark:text-gray-300'
+                }`}
+                data-paste-msg
+              >
+                <span>{pasteMsg.text}</span>
+                {pasteMsg.channelUrl && (
+                  <button
+                    type='button'
+                    disabled={busy}
+                    onClick={() => followPasted(pasteMsg.channelUrl as string)}
+                    className='rounded-full bg-gray-900 px-3 py-0.5 text-xs text-white hover:bg-gray-700 disabled:opacity-50 dark:bg-white dark:text-gray-900'
+                    data-paste-follow
+                  >
+                    ＋ 追踪「{pasteMsg.channel || '此频道'}」
+                  </button>
+                )}
+              </p>
+            )}
+
+            {error && <div className='text-red-500'>载入失败：{error}</div>}
+
+            {follows && follows.length === 0 && (
+              <div className='rounded-lg bg-gray-50 p-6 text-sm text-gray-600 dark:bg-gray-800/50 dark:text-gray-300'>
+                还没有追踪任何{Z.noun}。按右上角「管理追踪」，贴上 YouTube
+                频道网址、@帐号或播放列表网址。
+              </div>
+            )}
+
+            {!opened && searchResult && (
+              <SearchResults
+                result={searchResult}
+                playingId={current?.videoId ?? null}
+                onPlay={play}
+                onClear={() => setSearchResult(null)}
+              />
+            )}
+
+            {opened ? (
+              <ChannelView
+                follow={opened}
+                playingId={current?.videoId ?? null}
+                onPlay={play}
+                onBack={() => setOpened(null)}
+              />
+            ) : (
+              <>
+                <HistoryRow
+                  history={history}
+                  playingId={current?.videoId ?? null}
+                  onPlay={play}
+                  onClear={() => updateHistory(() => [])}
+                />
+                <FavoritesRow
+                  favorites={favorites}
+                  playingId={current?.videoId ?? null}
+                  onPlay={play}
+                />
+              </>
+            )}
+
+            {!opened &&
+              follows?.map((f) => (
+                <ChannelRow
+                  key={f.id}
+                  follow={f}
+                  playingId={current?.videoId ?? null}
+                  onPlay={play}
+                  onOpen={() => {
+                    setOpened(f);
+                    window.scrollTo({ top: 0 });
+                  }}
+                />
+              ))}
           </div>
 
-          <form
-            className='mb-6 flex gap-2'
-            onSubmit={(e) => {
-              e.preventDefault();
-              search();
-            }}
-          >
-            <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={`${Z.searchPlaceholder}，或贴 YouTube 影片／频道网址`}
-              className='min-w-0 flex-1 rounded-full border border-gray-300 bg-white px-4 py-2 text-sm text-gray-900 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100'
-              data-music-search
-            />
-            <button
-              type='submit'
-              disabled={!query.trim() || busy}
-              className='shrink-0 rounded-full bg-green-600 px-5 py-2 text-sm text-white hover:bg-green-500 disabled:opacity-50'
-            >
-              {pasted?.kind === 'video'
-                ? '播放'
-                : pasted?.kind === 'channel'
-                ? '追踪'
-                : '搜寻'}
-            </button>
-          </form>
-          {pasteMsg && (
-            <p
-              className={`-mt-4 mb-6 flex flex-wrap items-center gap-2 text-sm ${
-                pasteMsg.error
-                  ? 'text-red-500'
-                  : 'text-gray-600 dark:text-gray-300'
-              }`}
-              data-paste-msg
-            >
-              <span>{pasteMsg.text}</span>
-              {pasteMsg.channelUrl && (
-                <button
-                  type='button'
-                  disabled={busy}
-                  onClick={() => followPasted(pasteMsg.channelUrl as string)}
-                  className='rounded-full bg-gray-900 px-3 py-0.5 text-xs text-white hover:bg-gray-700 disabled:opacity-50 dark:bg-white dark:text-gray-900'
-                  data-paste-follow
-                >
-                  ＋ 追踪「{pasteMsg.channel || '此频道'}」
-                </button>
-              )}
-            </p>
-          )}
-
-          {error && <div className='text-red-500'>载入失败：{error}</div>}
-
-          {follows && follows.length === 0 && (
-            <div className='rounded-lg bg-gray-50 p-6 text-sm text-gray-600 dark:bg-gray-800/50 dark:text-gray-300'>
-              还没有追踪任何{Z.noun}。按右上角「管理追踪」，贴上 YouTube
-              频道网址、@帐号或播放列表网址。
-            </div>
-          )}
-
-          {opened ? (
-            <ChannelView
-              follow={opened}
-              playingId={current?.videoId ?? null}
-              onPlay={play}
-              onBack={() => setOpened(null)}
-            />
-          ) : (
-            <>
-              <HistoryRow
-                history={history}
-                playingId={current?.videoId ?? null}
-                onPlay={play}
-                onClear={() => updateHistory(() => [])}
-              />
-              <FavoritesRow
-                favorites={favorites}
-                playingId={current?.videoId ?? null}
-                onPlay={play}
-              />
-            </>
-          )}
-
-          {!opened && searchResult && (
-            <SearchResults
-              result={searchResult}
-              playingId={current?.videoId ?? null}
-              onPlay={play}
-              onClear={() => setSearchResult(null)}
-            />
-          )}
-
-          {!opened &&
-            follows?.map((f) => (
-              <ChannelRow
-                key={f.id}
-                follow={f}
-                playingId={current?.videoId ?? null}
-                onPlay={play}
-                onOpen={() => {
-                  setOpened(f);
-                  window.scrollTo({ top: 0 });
-                }}
-              />
-            ))}
-        </div>
-
-        {/* 播放器：贴在下方，可以边听边逛 */}
-        {queue && current && (
-          <div
-            className={
-              webFull
-                ? 'fixed inset-0 z-[700] flex flex-col bg-black p-2 text-white'
-                : `fixed bottom-16 left-2 right-2 z-40 rounded-xl bg-gray-900/95 p-2 text-white shadow-2xl md:bottom-4 md:left-auto md:right-4 ${
-                    Z.bigPlayer
-                      ? 'md:w-[min(760px,calc(100vw-2rem))]'
-                      : 'md:w-[420px]'
-                  }`
-            }
-            data-music-player
-            data-web-full={webFull ? 'on' : 'off'}
-          >
+          {/* 播放器：贴在下方，可以边听边逛 */}
+          {queue && current && (
             <div
               className={
                 webFull
-                  ? 'min-h-0 flex-1 overflow-hidden rounded-lg bg-black'
-                  : minimized
-                  ? 'hidden'
-                  : 'aspect-video overflow-hidden rounded-lg bg-black'
+                  ? 'fixed inset-0 z-[700] flex flex-col bg-black p-2 text-white'
+                  : `fixed bottom-16 left-2 right-2 z-40 rounded-xl bg-gray-900/95 p-2 text-white shadow-2xl md:bottom-4 md:left-auto md:right-4 ${
+                      Z.bigPlayer
+                        ? 'md:w-[min(760px,calc(100vw-2rem))]'
+                        : 'md:w-[420px]'
+                    }`
               }
+              data-music-player
+              data-web-full={webFull ? 'on' : 'off'}
             >
-              <iframe
-                ref={iframeRef}
-                key={embed}
-                src={embed}
-                title={current.title}
-                allow='autoplay; encrypted-media; picture-in-picture; fullscreen'
-                allowFullScreen
-                className='h-full w-full'
-              />
-            </div>
-            <div className='mt-2 flex items-center gap-2'>
-              <div className='min-w-0 flex-1'>
-                <div className='truncate text-sm font-medium' data-music-now>
-                  {current.title}
-                </div>
-                <div className='truncate text-xs text-gray-400'>
-                  {queue.from} · 第 {queue.index + 1} / {queue.videos.length} {Z.unit}
-                </div>
-              </div>
-              <button
-                onClick={() =>
-                  updateFavorites((list) => toggleFavorite(list, current))
-                }
-                className={`rounded-full px-3 py-1.5 text-sm ${
-                  isFavorite
-                    ? 'bg-yellow-500 text-gray-900 hover:bg-yellow-400'
-                    : 'bg-white/10 hover:bg-white/20'
-                }`}
-                title={isFavorite ? '移出我的最爱' : '加入我的最爱'}
-                data-music-fav
-              >
-                {isFavorite ? '★' : '☆'}
-              </button>
-              <button
-                onClick={() => jump(queue.index - 1)}
-                disabled={queue.index === 0}
-                className='rounded-full bg-white/10 px-3 py-1.5 text-sm hover:bg-white/20 disabled:opacity-40'
-                title={`上一${Z.unit}`}
-              >
-                ⏮
-              </button>
-              <button
-                onClick={() => jump(queue.index + 1)}
-                disabled={queue.index >= queue.videos.length - 1}
-                className='rounded-full bg-white/10 px-3 py-1.5 text-sm hover:bg-white/20 disabled:opacity-40'
-                title={`下一${Z.unit}`}
-                data-music-next
-              >
-                ⏭
-              </button>
-              <button
-                onClick={toggleLoop}
-                className={`rounded-full px-3 py-1.5 text-sm ${
-                  loop
-                    ? 'bg-green-600 hover:bg-green-500'
-                    : 'bg-white/10 hover:bg-white/20'
-                }`}
-                title={loop ? '整份清单循环播放中' : '播完就停'}
-              >
-                🔁
-              </button>
-              <button
-                onClick={() => {
-                  setMinimized(false);
-                  setWebFull((v) => !v);
-                }}
-                className={`rounded-full px-3 py-1.5 text-sm ${
+              <div
+                className={
                   webFull
-                    ? 'bg-green-600 hover:bg-green-500'
-                    : 'bg-white/10 hover:bg-white/20'
-                }`}
-                title={webFull ? '退出网页全屏（Esc）' : '网页全屏'}
-                data-web-full-toggle
+                    ? 'min-h-0 flex-1 overflow-hidden rounded-lg bg-black'
+                    : minimized
+                    ? 'hidden'
+                    : 'aspect-video overflow-hidden rounded-lg bg-black'
+                }
               >
-                {webFull ? '⤡' : '⤢'}
-              </button>
-              {!webFull && (
+                <iframe
+                  ref={iframeRef}
+                  key={embed}
+                  src={embed}
+                  title={current.title}
+                  allow='autoplay; encrypted-media; picture-in-picture; fullscreen'
+                  allowFullScreen
+                  className='h-full w-full'
+                />
+              </div>
+              <div className='mt-2 flex items-center gap-2'>
+                <div className='min-w-0 flex-1'>
+                  <div className='truncate text-sm font-medium' data-music-now>
+                    {current.title}
+                  </div>
+                  <div className='truncate text-xs text-gray-400'>
+                    {queue.from} · 第 {queue.index + 1} / {queue.videos.length}{' '}
+                    {Z.unit}
+                  </div>
+                </div>
                 <button
-                  onClick={() => setMinimized((m) => !m)}
-                  className='rounded-full bg-white/10 px-3 py-1.5 text-sm hover:bg-white/20'
-                  title={minimized ? '显示画面' : '只留控制列'}
+                  onClick={() =>
+                    updateFavorites((list) => toggleFavorite(list, current))
+                  }
+                  className={`rounded-full px-3 py-1.5 text-sm ${
+                    isFavorite
+                      ? 'bg-yellow-500 text-gray-900 hover:bg-yellow-400'
+                      : 'bg-white/10 hover:bg-white/20'
+                  }`}
+                  title={isFavorite ? '移出我的最爱' : '加入我的最爱'}
+                  data-music-fav
                 >
-                  {minimized ? '▢' : '—'}
+                  {isFavorite ? '★' : '☆'}
                 </button>
-              )}
-              <button
-                onClick={() => {
-                  setWebFull(false);
-                  setQueue(null);
-                }}
-                className='rounded-full bg-white/10 px-3 py-1.5 text-sm hover:bg-white/20'
-                title='关闭'
-              >
-                ✕
-              </button>
-            </div>
-            <div className='mt-2 flex items-center gap-2 text-xs text-gray-300'>
-              <button
-                onClick={() => changeVolume(volume === 0 ? 50 : 0)}
-                className='shrink-0 text-base leading-none'
-                title={volume === 0 ? '取消静音' : '静音'}
-              >
-                {volume === 0 ? '🔇' : volume < 50 ? '🔉' : '🔊'}
-              </button>
-              <input
-                type='range'
-                min={0}
-                max={100}
-                step={5}
-                value={volume}
-                onChange={(e) => changeVolume(Number(e.target.value))}
-                aria-label='这个视窗的音量'
-                className='min-w-0 flex-1 accent-green-500'
-                data-music-volume
-              />
-              <span className='w-14 shrink-0 text-right'>{volume}%</span>
-            </div>
-          </div>
-        )}
-
-        {/* 管理追踪 */}
-        {manageOpen && (
-          <div
-            className='fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4'
-            onClick={() => setManageOpen(false)}
-          >
-            <div
-              className='max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-xl bg-white p-5 dark:bg-gray-900'
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className='mb-3 flex items-center justify-between'>
-                <h2 className='text-lg font-bold text-gray-900 dark:text-gray-100'>
-                  管理追踪（{follows?.length ?? 0}）
-                </h2>
                 <button
-                  onClick={() => setManageOpen(false)}
-                  className='text-xl text-gray-400 hover:text-gray-700'
+                  onClick={() => jump(queue.index - 1)}
+                  disabled={queue.index === 0}
+                  className='rounded-full bg-white/10 px-3 py-1.5 text-sm hover:bg-white/20 disabled:opacity-40'
+                  title={`上一${Z.unit}`}
                 >
-                  ×
+                  ⏮
+                </button>
+                <button
+                  onClick={() => jump(queue.index + 1)}
+                  disabled={queue.index >= queue.videos.length - 1}
+                  className='rounded-full bg-white/10 px-3 py-1.5 text-sm hover:bg-white/20 disabled:opacity-40'
+                  title={`下一${Z.unit}`}
+                  data-music-next
+                >
+                  ⏭
+                </button>
+                <button
+                  onClick={toggleLoop}
+                  className={`rounded-full px-3 py-1.5 text-sm ${
+                    loop
+                      ? 'bg-green-600 hover:bg-green-500'
+                      : 'bg-white/10 hover:bg-white/20'
+                  }`}
+                  title={loop ? '整份清单循环播放中' : '播完就停'}
+                >
+                  🔁
+                </button>
+                <button
+                  onClick={() => {
+                    setMinimized(false);
+                    setWebFull((v) => !v);
+                  }}
+                  className={`rounded-full px-3 py-1.5 text-sm ${
+                    webFull
+                      ? 'bg-green-600 hover:bg-green-500'
+                      : 'bg-white/10 hover:bg-white/20'
+                  }`}
+                  title={webFull ? '退出网页全屏（Esc）' : '网页全屏'}
+                  data-web-full-toggle
+                >
+                  {webFull ? '⤡' : '⤢'}
+                </button>
+                {!webFull && (
+                  <button
+                    onClick={() => setMinimized((m) => !m)}
+                    className='rounded-full bg-white/10 px-3 py-1.5 text-sm hover:bg-white/20'
+                    title={minimized ? '显示画面' : '只留控制列'}
+                  >
+                    {minimized ? '▢' : '—'}
+                  </button>
+                )}
+                <button
+                  onClick={() => {
+                    setWebFull(false);
+                    setQueue(null);
+                  }}
+                  className='rounded-full bg-white/10 px-3 py-1.5 text-sm hover:bg-white/20'
+                  title='关闭'
+                >
+                  ✕
                 </button>
               </div>
-              <form
-                className='mb-2 flex gap-2'
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  addFollow();
-                }}
-              >
-                <input
-                  value={input}
-                  onChange={(e) => setInput(e.target.value)}
-                  placeholder='频道网址、@帐号、播放列表或影片网址'
-                  className='min-w-0 flex-1 rounded-full border border-gray-300 bg-white px-4 py-1.5 text-sm text-gray-900 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100'
-                  data-music-input
-                />
+              <div className='mt-2 flex items-center gap-2 text-xs text-gray-300'>
                 <button
-                  type='submit'
-                  disabled={busy || !input.trim()}
-                  className='shrink-0 rounded-full bg-green-600 px-4 py-1.5 text-sm text-white hover:bg-green-500 disabled:opacity-50'
+                  onClick={() => changeVolume(volume === 0 ? 50 : 0)}
+                  className='shrink-0 text-base leading-none'
+                  title={volume === 0 ? '取消静音' : '静音'}
                 >
-                  追踪
+                  {volume === 0 ? '🔇' : volume < 50 ? '🔉' : '🔊'}
                 </button>
-              </form>
-              {msg && (
-                <p
-                  className={`mb-2 text-sm ${
-                    msg.error
-                      ? 'text-red-500'
-                      : 'text-green-600 dark:text-green-400'
-                  }`}
-                  data-music-msg
-                >
-                  {msg.text}
-                </p>
-              )}
-              <p className='mb-3 text-xs text-gray-500 dark:text-gray-400'>
-                追踪名单全站共用，所有人、所有装置看到的都一样。贴影片网址会追踪发这支影片的频道。
-              </p>
-              <ul className='divide-y divide-gray-100 dark:divide-gray-800'>
-                {follows?.map((f) => (
-                  <li
-                    key={f.id}
-                    className='flex items-center justify-between py-2'
-                  >
-                    <span className='min-w-0 truncate text-sm text-gray-900 dark:text-gray-100'>
-                      {f.name}
-                      {f.type === 'playlist' && (
-                        <span className='ml-1 text-xs text-gray-400'>
-                          播放列表
-                        </span>
-                      )}
-                      {isPending(f.id, 'add') && (
-                        <span className='ml-1 text-xs text-amber-500'>
-                          同步中
-                        </span>
-                      )}
-                    </span>
-                    <button
-                      disabled={busy}
-                      onClick={() => {
-                        if (confirm(`不再追踪「${f.name}」？全站都会看不到。`))
-                          post({ op: 'rm', ...f });
-                      }}
-                      className='shrink-0 text-sm text-gray-400 hover:text-red-500'
-                    >
-                      移除
-                    </button>
-                  </li>
-                ))}
-              </ul>
+                <input
+                  type='range'
+                  min={0}
+                  max={100}
+                  step={5}
+                  value={volume}
+                  onChange={(e) => changeVolume(Number(e.target.value))}
+                  aria-label='这个视窗的音量'
+                  className='min-w-0 flex-1 accent-green-500'
+                  data-music-volume
+                />
+                <span className='w-14 shrink-0 text-right'>{volume}%</span>
+              </div>
             </div>
-          </div>
-        )}
-      </PageLayout>
-    </FavoritesContext.Provider>
+          )}
+
+          {/* 管理追踪 */}
+          {manageOpen && (
+            <div
+              className='fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4'
+              onClick={() => setManageOpen(false)}
+            >
+              <div
+                className='max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-xl bg-white p-5 dark:bg-gray-900'
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className='mb-3 flex items-center justify-between'>
+                  <h2 className='text-lg font-bold text-gray-900 dark:text-gray-100'>
+                    管理追踪（{follows?.length ?? 0}）
+                  </h2>
+                  <button
+                    onClick={() => setManageOpen(false)}
+                    className='text-xl text-gray-400 hover:text-gray-700'
+                  >
+                    ×
+                  </button>
+                </div>
+                <form
+                  className='mb-2 flex gap-2'
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    addFollow();
+                  }}
+                >
+                  <input
+                    value={input}
+                    onChange={(e) => setInput(e.target.value)}
+                    placeholder='频道网址、@帐号、播放列表或影片网址'
+                    className='min-w-0 flex-1 rounded-full border border-gray-300 bg-white px-4 py-1.5 text-sm text-gray-900 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100'
+                    data-music-input
+                  />
+                  <button
+                    type='submit'
+                    disabled={busy || !input.trim()}
+                    className='shrink-0 rounded-full bg-green-600 px-4 py-1.5 text-sm text-white hover:bg-green-500 disabled:opacity-50'
+                  >
+                    追踪
+                  </button>
+                </form>
+                {msg && (
+                  <p
+                    className={`mb-2 text-sm ${
+                      msg.error
+                        ? 'text-red-500'
+                        : 'text-green-600 dark:text-green-400'
+                    }`}
+                    data-music-msg
+                  >
+                    {msg.text}
+                  </p>
+                )}
+                <p className='mb-3 text-xs text-gray-500 dark:text-gray-400'>
+                  追踪名单全站共用，所有人、所有装置看到的都一样。贴影片网址会追踪发这支影片的频道。
+                </p>
+                <ul className='divide-y divide-gray-100 dark:divide-gray-800'>
+                  {follows?.map((f) => (
+                    <li
+                      key={f.id}
+                      className='flex items-center justify-between py-2'
+                    >
+                      <span className='min-w-0 truncate text-sm text-gray-900 dark:text-gray-100'>
+                        {f.name}
+                        {f.type === 'playlist' && (
+                          <span className='ml-1 text-xs text-gray-400'>
+                            播放列表
+                          </span>
+                        )}
+                        {isPending(f.id, 'add') && (
+                          <span className='ml-1 text-xs text-amber-500'>
+                            同步中
+                          </span>
+                        )}
+                      </span>
+                      <button
+                        disabled={busy}
+                        onClick={() => {
+                          if (
+                            confirm(`不再追踪「${f.name}」？全站都会看不到。`)
+                          )
+                            post({ op: 'rm', ...f });
+                        }}
+                        className='shrink-0 text-sm text-gray-400 hover:text-red-500'
+                      >
+                        移除
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          )}
+        </PageLayout>
+      </FavoritesContext.Provider>
     </ZoneContext.Provider>
   );
 }
